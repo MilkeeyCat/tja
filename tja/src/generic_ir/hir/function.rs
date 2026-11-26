@@ -1,14 +1,15 @@
 use crate::{
     FunctionIdx,
     hir::{
-        Block, BlockBuilder, BlockId, Instruction, InstructionId, Module, TargetInstruction,
-        Terminator, TyIdx, TyStorage, Value,
+        Block, BlockBuilder, BlockId, Instruction, InstructionId, Module, Terminator, TyIdx,
+        TyStorage, Value,
         basic_block::{AppendInstrInserter, BlocksIter},
         instruction::{DisplayInstr, DisplayTerminator, InstrsIter},
         module::Declarations,
     },
+    mir::Target,
 };
-use slotmap::{SecondaryMap, SlotMap};
+use slotmap::SlotMap;
 use std::{
     collections::{BTreeMap, HashMap},
     fmt::Display,
@@ -25,8 +26,8 @@ impl Signature {
     }
 }
 
-struct InstructionNode<TI: TargetInstruction> {
-    instr: Instruction<TI>,
+struct InstructionNode {
+    instr: Instruction,
     prev: Option<InstructionId>,
     next: Option<InstructionId>,
 }
@@ -37,28 +38,20 @@ struct BlockNode {
     next: Option<BlockId>,
 }
 
-pub(crate) struct Function<TI: TargetInstruction> {
+pub(crate) struct Function {
     pub(super) idx: FunctionIdx,
-    // NOTE: it's not an elegant solution, but there has to be separate
-    // `SlotMap` & `SecondaryMap`. `SlotMap` doesn't support mapping values
-    // while preserving keys, so it's pain in the ass to implement
-    // `Function::convert`. To make everything easier `Function::instr_ids` is
-    // used only for generating keys, and `Function::instrs` acts as a map, this
-    // way it's possible to keep using already generated keys
-    instr_ids: SlotMap<InstructionId, ()>,
-    instrs: SecondaryMap<InstructionId, InstructionNode<TI>>,
+    instrs: SlotMap<InstructionId, InstructionNode>,
     instr_results: HashMap<InstructionId, Vec<Value>>,
     blocks: SlotMap<BlockId, BlockNode>,
     first_block: Option<BlockId>,
     last_block: Option<BlockId>,
 }
 
-impl<TI: TargetInstruction> Function<TI> {
+impl Function {
     pub(super) fn new(idx: FunctionIdx) -> Self {
         Self {
             idx,
-            instr_ids: SlotMap::with_key(),
-            instrs: SecondaryMap::new(),
+            instrs: SlotMap::with_key(),
             instr_results: HashMap::new(),
             blocks: SlotMap::with_key(),
             first_block: None,
@@ -66,23 +59,12 @@ impl<TI: TargetInstruction> Function<TI> {
         }
     }
 
-    pub(super) fn create_instr(&mut self, instr: Instruction<TI>) -> InstructionId {
-        let id = self.instr_ids.insert(());
-
-        assert!(
-            self.instrs
-                .insert(
-                    id,
-                    InstructionNode {
-                        instr,
-                        prev: None,
-                        next: None,
-                    },
-                )
-                .is_none()
-        );
-
-        id
+    pub(super) fn create_instr(&mut self, instr: Instruction) -> InstructionId {
+        self.instrs.insert(InstructionNode {
+            instr,
+            prev: None,
+            next: None,
+        })
     }
 
     pub(super) fn create_block(&mut self, params: Vec<TyIdx>) -> BlockId {
@@ -146,11 +128,11 @@ impl<TI: TargetInstruction> Function<TI> {
         self.instrs.get(instr)?.next
     }
 
-    pub(super) fn blocks_iter<'a>(&'a self) -> BlocksIter<'a, TI> {
+    pub(super) fn blocks_iter<'a>(&'a self) -> BlocksIter<'a> {
         BlocksIter::new(self, self.first_block)
     }
 
-    pub(super) fn instrs_iter<'a>(&'a self, block: BlockId) -> InstrsIter<'a, TI> {
+    pub(super) fn instrs_iter<'a>(&'a self, block: BlockId) -> InstrsIter<'a> {
         InstrsIter::new(self, self.blocks[block].block.first_instr)
     }
 
@@ -162,7 +144,7 @@ impl<TI: TargetInstruction> Function<TI> {
         &mut self.blocks[block].block
     }
 
-    pub(super) fn instr(&self, instr: InstructionId) -> &Instruction<TI> {
+    pub(super) fn instr(&self, instr: InstructionId) -> &Instruction {
         &self.instrs[instr].instr
     }
 
@@ -176,7 +158,7 @@ impl<TI: TargetInstruction> Function<TI> {
         decls: &'a Declarations,
         ty_storage: &'a TyStorage,
         instr_to_idx: &'a BTreeMap<InstructionId, usize>,
-    ) -> DisplayInstr<'a, TI> {
+    ) -> DisplayInstr<'a> {
         DisplayInstr::new(decls, self, ty_storage, instr_to_idx, instr)
     }
 
@@ -184,55 +166,23 @@ impl<TI: TargetInstruction> Function<TI> {
         &'a self,
         block: BlockId,
         instr_to_idx: &'a BTreeMap<InstructionId, usize>,
-    ) -> DisplayTerminator<'a, TI> {
+    ) -> DisplayTerminator<'a> {
         DisplayTerminator::new(self, instr_to_idx, block)
-    }
-
-    pub(super) fn convert<TI2: TargetInstruction + From<TI>>(self) -> Function<TI2> {
-        let instrs = self
-            .instrs
-            .into_iter()
-            .map(|(id, InstructionNode { instr, prev, next })| {
-                (
-                    id,
-                    InstructionNode {
-                        instr: match instr {
-                            Instruction::Const { const_ } => Instruction::Const { const_ },
-                            Instruction::Target(instr) => Instruction::Target(instr.into()),
-                        },
-                        prev,
-                        next,
-                    },
-                )
-            })
-            .collect();
-
-        Function {
-            idx: self.idx,
-            instr_ids: self.instr_ids,
-            instrs,
-            instr_results: self.instr_results,
-            blocks: self.blocks,
-            first_block: self.first_block,
-            last_block: self.last_block,
-        }
     }
 }
 
-pub struct Cursor<'a, TI: TargetInstruction> {
-    func: &'a mut Function<TI>,
+pub struct Cursor<'a> {
+    target: Option<&'a dyn Target>,
+    func: &'a mut Function,
     decls: &'a Declarations,
     ty_storage: &'a mut TyStorage,
     current_block: Option<BlockId>,
 }
 
-impl<'a, TI: TargetInstruction> Cursor<'a, TI> {
-    pub fn new(
-        module: &'a mut Module<TI>,
-        func: FunctionIdx,
-        ty_storage: &'a mut TyStorage,
-    ) -> Self {
+impl<'a> Cursor<'a> {
+    pub fn new(module: &'a mut Module, func: FunctionIdx, ty_storage: &'a mut TyStorage) -> Self {
         Self {
+            target: module.target.as_deref(),
             func: module.funcs.get_mut(&func).unwrap(),
             decls: &module.decls,
             ty_storage,
@@ -264,13 +214,14 @@ impl<'a, TI: TargetInstruction> Cursor<'a, TI> {
         self.current_block = Some(block);
     }
 
-    pub fn block_builder<'s>(&'s mut self) -> BlockBuilder<'s, TI, AppendInstrInserter<'s>> {
+    pub fn block_builder<'s>(&'s mut self) -> BlockBuilder<'s, AppendInstrInserter<'s>> {
         BlockBuilder::new(
             AppendInstrInserter::new(
                 self.decls,
                 self.current_block
                     .expect("basic block must be selected, consider calling `select_block` first"),
             ),
+            self.target,
             self.func,
             self.decls,
             self.ty_storage,
@@ -278,18 +229,14 @@ impl<'a, TI: TargetInstruction> Cursor<'a, TI> {
     }
 }
 
-pub struct DisplayFunction<'a, TI: TargetInstruction> {
-    module: &'a Module<TI>,
+pub struct DisplayFunction<'a> {
+    module: &'a Module,
     ty_storage: &'a TyStorage,
     func: FunctionIdx,
 }
 
-impl<'a, TI: TargetInstruction> DisplayFunction<'a, TI> {
-    pub(super) fn new(
-        module: &'a Module<TI>,
-        ty_storage: &'a TyStorage,
-        func: FunctionIdx,
-    ) -> Self {
+impl<'a> DisplayFunction<'a> {
+    pub(super) fn new(module: &'a Module, ty_storage: &'a TyStorage, func: FunctionIdx) -> Self {
         Self {
             module,
             ty_storage,
@@ -298,7 +245,7 @@ impl<'a, TI: TargetInstruction> DisplayFunction<'a, TI> {
     }
 }
 
-impl<TI: TargetInstruction> Display for DisplayFunction<'_, TI> {
+impl Display for DisplayFunction<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let decl = self.module.decls.function(self.func);
         let func = self.module.funcs.get(&self.func);

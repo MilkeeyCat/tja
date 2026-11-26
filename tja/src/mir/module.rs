@@ -1,12 +1,12 @@
 use crate::{
     FunctionIdx, GlobalVariableIdx,
     lir::{GlobalVariable, module::Declarations},
-    mir::{Function, Target},
+    mir::{Function, Isa},
 };
 use std::collections::HashMap;
 
-pub(super) struct Module<T: Target> {
+pub(super) struct Module<I: Isa> {
     decls: Declarations,
     global_vars: HashMap<GlobalVariableIdx, GlobalVariable>,
-    funcs: HashMap<FunctionIdx, Function<T>>,
+    funcs: HashMap<FunctionIdx, Function<I>>,
 }

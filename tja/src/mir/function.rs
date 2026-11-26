@@ -1,4 +1,4 @@
-use crate::mir::{Block, BlockId, Instruction, InstructionId, Target};
+use crate::mir::{Block, BlockId, Instruction, InstructionId, Isa};
 use slotmap::SlotMap;
 
 struct InstructionNode<I: Instruction> {
@@ -14,14 +14,14 @@ struct BlockNode {
     next: Option<BlockId>,
 }
 
-pub(super) struct Function<T: Target> {
-    instrs: SlotMap<InstructionId, InstructionNode<T::TargetInstr>>,
+pub(super) struct Function<I: Isa> {
+    instrs: SlotMap<InstructionId, InstructionNode<I::Instr>>,
     blocks: SlotMap<BlockId, BlockNode>,
     first_block: Option<BlockId>,
     last_block: Option<BlockId>,
 }
 
-impl<T: Target> Function<T> {
+impl<I: Isa> Function<I> {
     fn create_block(&mut self, block: Block) -> BlockId {
         self.blocks.insert(BlockNode {
             block,
@@ -30,7 +30,7 @@ impl<T: Target> Function<T> {
         })
     }
 
-    fn create_instr<I: Into<T::TargetInstr>>(&mut self, instr: I) -> InstructionId {
+    fn create_instr<Instr: Into<I::Instr>>(&mut self, instr: Instr) -> InstructionId {
         self.instrs.insert(InstructionNode {
             instr: instr.into(),
             prev: None,
@@ -148,14 +148,14 @@ enum CursorPosition {
     Instr(InstructionId),
 }
 
-struct Cursor<'a, T: Target> {
-    func: &'a mut Function<T>,
+struct Cursor<'a, I: Isa> {
+    func: &'a mut Function<I>,
 
     pos: CursorPosition,
 }
 
-impl<'a, T: Target> Cursor<'a, T> {
-    fn new(func: &'a mut Function<T>) -> Self {
+impl<'a, I: Isa> Cursor<'a, I> {
+    fn new(func: &'a mut Function<I>) -> Self {
         Self {
             func,
             pos: CursorPosition::Nowhere,
@@ -186,7 +186,7 @@ impl<'a, T: Target> Cursor<'a, T> {
         }
     }
 
-    fn insert_instr<I: Into<T::TargetInstr>>(&mut self, instr: I) {
+    fn insert_instr<Instr: Into<I::Instr>>(&mut self, instr: Instr) {
         let instr = self.func.create_instr(instr);
 
         match self.current_instr() {

@@ -1,9 +1,6 @@
 use crate::{
-    generic_ir::target_instrs::Amd64Instruction,
-    mir::{
-        Abi, InternalTarget,
-        amd64::{Instruction, SysvAbi},
-    },
+    Architecture,
+    mir::{self, Abi, InternalTarget, amd64::SysvAbi},
 };
 
 pub struct Target {
@@ -19,10 +16,13 @@ impl Target {
 }
 
 impl InternalTarget for Target {
-    type GenericInstr = Amd64Instruction;
-    type TargetInstr = Instruction;
-
-    fn abi(&self) -> &dyn Abi<TargetInstruction = Self::GenericInstr> {
+    fn abi(&self) -> &dyn Abi {
         &self.abi
+    }
+}
+
+impl mir::Target for Target {
+    fn arch(&self) -> crate::Architecture {
+        Architecture::Amd64
     }
 }

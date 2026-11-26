@@ -1,23 +1,23 @@
 use crate::{
     FunctionIdx,
-    hir::{self, Function, TyStorage, constant::ScalarConst},
+    hir::{self, Function, TyStorage, constant::ScalarConst, intrinsic::IntrinsicExt},
     lir::{self, FunctionCursor, ParamRanges},
     mir::Abi,
 };
 use smallvec::SmallVec;
 use std::collections::HashMap;
 
-pub(crate) struct LoweringCtx<'a, TI: hir::TargetInstruction> {
-    pub(crate) lir_func_cursor: FunctionCursor<'a, TI::LirTargetInstr>,
+pub(crate) struct LoweringCtx<'a> {
+    pub(crate) lir_func_cursor: FunctionCursor<'a>,
     pub(crate) ty_storage: &'a TyStorage,
-    pub(crate) abi: &'a dyn Abi<TargetInstruction = TI>,
-    pub(crate) hir_func: &'a Function<TI>,
+    pub(crate) abi: &'a dyn Abi,
+    pub(crate) hir_func: &'a Function,
 
     param_ranges: &'a HashMap<FunctionIdx, ParamRanges>,
     values: HashMap<hir::Value, SmallVec<[lir::Value; 1]>>,
 }
 
-impl<TI: hir::TargetInstruction> LoweringCtx<'_, TI> {
+impl LoweringCtx<'_> {
     pub(crate) fn lower_value(&mut self, value: hir::Value, values: Vec<lir::Value>) {
         assert!(self.values.insert(value, values.into()).is_none());
     }
@@ -84,7 +84,7 @@ impl<TI: hir::TargetInstruction> LoweringCtx<'_, TI> {
 
                 self.lower_value(value, values);
             }
-            hir::Instruction::Target(target_instr) => target_instr.lower(self, instr),
+            hir::Instruction::Intrinsic(intrinsic) => intrinsic.lower(self, instr),
         }
     }
 
@@ -108,12 +108,12 @@ impl<TI: hir::TargetInstruction> LoweringCtx<'_, TI> {
     }
 }
 
-pub(super) fn lower<TI: hir::TargetInstruction>(
-    func: &Function<TI>,
+pub(super) fn lower(
+    func: &Function,
     ty_storage: &TyStorage,
     param_ranges: &HashMap<FunctionIdx, ParamRanges>,
-    abi: &dyn Abi<TargetInstruction = TI>,
-    cursor: FunctionCursor<TI::LirTargetInstr>,
+    abi: &dyn Abi,
+    cursor: FunctionCursor,
 ) {
     let mut ctx = LoweringCtx {
         hir_func: func,

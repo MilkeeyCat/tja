@@ -1,12 +1,10 @@
 use crate::{
     FunctionIdx, GlobalVariableIdx,
-    lir::{
-        DisplayGlobalVariable, Function, GlobalVariable, Signature, TargetInstruction,
-        function::DisplayFunction,
-    },
+    lir::{DisplayGlobalVariable, Function, GlobalVariable, Signature, function::DisplayFunction},
+    mir::Target,
 };
 use index_vec::IndexVec;
-use std::{collections::HashMap, fmt::Display};
+use std::{collections::HashMap, fmt::Display, rc::Rc};
 
 pub(crate) struct GlobalVariableDeclaration {
     pub(crate) name: String,
@@ -23,16 +21,17 @@ pub(crate) struct Declarations {
     pub(crate) global_vars: IndexVec<GlobalVariableIdx, GlobalVariableDeclaration>,
 }
 
-#[derive(Default)]
-pub(crate) struct Module<TI: TargetInstruction> {
+pub(crate) struct Module {
+    pub(super) target: Option<Rc<dyn Target>>,
     pub(super) decls: Declarations,
     pub(super) global_vars: HashMap<GlobalVariableIdx, GlobalVariable>,
-    pub(super) funcs: HashMap<FunctionIdx, Function<TI>>,
+    pub(super) funcs: HashMap<FunctionIdx, Function>,
 }
 
-impl<TI: TargetInstruction> Module<TI> {
-    pub(crate) fn new(decls: Declarations) -> Self {
+impl Module {
+    pub(crate) fn new(decls: Declarations, target: Option<Rc<dyn Target>>) -> Self {
         Self {
+            target,
             decls,
             global_vars: HashMap::new(),
             funcs: HashMap::new(),
@@ -43,26 +42,26 @@ impl<TI: TargetInstruction> Module<TI> {
         unused,
         reason = "not publicly exported but useful for debugging purposes"
     )]
-    pub(crate) fn display<'a>(&'a self) -> DisplayModule<'a, TI> {
+    pub(crate) fn display<'a>(&'a self) -> DisplayModule<'a> {
         DisplayModule(self)
     }
 
-    pub(crate) fn display_function<'a>(&'a self, func: FunctionIdx) -> DisplayFunction<'a, TI> {
+    pub(crate) fn display_function<'a>(&'a self, func: FunctionIdx) -> DisplayFunction<'a> {
         DisplayFunction::new(self, func)
     }
 
     pub(crate) fn display_global_var<'a>(
         &'a self,
         var: GlobalVariableIdx,
-    ) -> DisplayGlobalVariable<'a, TI> {
+    ) -> DisplayGlobalVariable<'a> {
         DisplayGlobalVariable { module: self, var }
     }
 }
 
-pub(crate) struct Builder<'a, TI: TargetInstruction>(pub(crate) &'a mut Module<TI>);
+pub(crate) struct Builder<'a>(pub(crate) &'a mut Module);
 
-impl<'a, TI: TargetInstruction> Builder<'a, TI> {
-    pub(crate) fn new(module: &'a mut Module<TI>) -> Self {
+impl<'a> Builder<'a> {
+    pub(crate) fn new(module: &'a mut Module) -> Self {
         Self(module)
     }
 
@@ -75,9 +74,9 @@ impl<'a, TI: TargetInstruction> Builder<'a, TI> {
     }
 }
 
-pub(crate) struct DisplayModule<'a, TI: TargetInstruction>(&'a Module<TI>);
+pub(crate) struct DisplayModule<'a>(&'a Module);
 
-impl<TI: TargetInstruction> Display for DisplayModule<'_, TI> {
+impl Display for DisplayModule<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         for idx in self.0.decls.global_vars.indices() {
             write!(f, "{}", self.0.display_global_var(idx))?;

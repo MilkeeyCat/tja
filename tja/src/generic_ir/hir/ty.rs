@@ -1,4 +1,4 @@
-use crate::{hir::TargetInstruction, lir, mir::Abi};
+use crate::{lir, mir::Abi};
 use index_vec::IndexVec;
 use std::{collections::HashMap, fmt::Display};
 use tja_macros::define_index_type;
@@ -19,11 +19,11 @@ impl TyIdx {
         LirTyIter::new(*self, ty_storage)
     }
 
-    pub(crate) fn offset_iter<'a, TI: TargetInstruction>(
+    pub(crate) fn offset_iter<'a>(
         &self,
         ty_storage: &'a Storage,
-        abi: &'a dyn Abi<TargetInstruction = TI>,
-    ) -> OffsetIter<'a, TI> {
+        abi: &'a dyn Abi,
+    ) -> OffsetIter<'a> {
         OffsetIter::new(*self, ty_storage, abi)
     }
 }
@@ -222,14 +222,14 @@ enum OffsetIterNode<'a> {
     Scalar(usize),
 }
 
-pub(crate) struct OffsetIter<'a, TI: TargetInstruction> {
+pub(crate) struct OffsetIter<'a> {
     ty_storage: &'a Storage,
-    abi: &'a dyn Abi<TargetInstruction = TI>,
+    abi: &'a dyn Abi,
     stack: Vec<OffsetIterNode<'a>>,
 }
 
-impl<'a, TI: TargetInstruction> OffsetIter<'a, TI> {
-    fn new(ty: TyIdx, ty_storage: &'a Storage, abi: &'a dyn Abi<TargetInstruction = TI>) -> Self {
+impl<'a> OffsetIter<'a> {
+    fn new(ty: TyIdx, ty_storage: &'a Storage, abi: &'a dyn Abi) -> Self {
         let mut iter = Self {
             ty_storage,
             abi,
@@ -261,7 +261,7 @@ impl<'a, TI: TargetInstruction> OffsetIter<'a, TI> {
     }
 }
 
-impl<TI: TargetInstruction> Iterator for OffsetIter<'_, TI> {
+impl Iterator for OffsetIter<'_> {
     type Item = usize;
 
     fn next(&mut self) -> Option<Self::Item> {

@@ -2,6 +2,7 @@ pub(crate) mod basic_block;
 pub(crate) mod constant;
 mod function;
 pub(crate) mod instruction;
+pub(crate) mod intrinsic;
 mod lower;
 mod module;
 mod ty;
@@ -16,36 +17,22 @@ pub(crate) use lower::{FuncLoweringCtx, lower};
 pub use module::{Builder as ModuleBuilder, Module};
 pub use ty::{Storage as TyStorage, Ty, TyIdx};
 
-use crate::{FunctionIdx, GlobalVariableIdx, generic_ir::target_instrs, lir};
-use instruction::DisplayInstr;
+use crate::{FunctionIdx, GlobalVariableIdx};
 use module::Declarations;
 use std::{collections::BTreeMap, fmt::Display};
-
-pub(crate) trait InternalTargetInstruction: target_instrs::InstrName + Sized {
-    type LirTargetInstr: lir::TargetInstruction;
-
-    fn fmt(&self, ctx: &DisplayInstr<Self>, f: &mut std::fmt::Formatter<'_>);
-    fn result_tys(&self, ty_storage: &mut TyStorage, ty: Option<TyIdx>) -> Vec<TyIdx>;
-    fn lower(&self, ctx: &mut FuncLoweringCtx<'_, Self>, instr: InstructionId);
-}
-
-#[allow(private_bounds)]
-pub trait TargetInstruction: InternalTargetInstruction {}
-
-impl<ITI: InternalTargetInstruction> TargetInstruction for ITI {}
 
 pub enum GlobalVariable {
     Zero,
     Const(Constant),
 }
 
-pub struct DisplayGlobalVariable<'a, TI: TargetInstruction> {
-    module: &'a Module<TI>,
+pub struct DisplayGlobalVariable<'a> {
+    module: &'a Module,
     ty_storage: &'a TyStorage,
     var: GlobalVariableIdx,
 }
 
-impl<TI: TargetInstruction> Display for DisplayGlobalVariable<'_, TI> {
+impl Display for DisplayGlobalVariable<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let decl = self.module.decls.global_var(self.var);
         let global = self.module.global_vars.get(&self.var);

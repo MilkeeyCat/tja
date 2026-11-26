@@ -1,9 +1,12 @@
+mod amd64;
+
 use crate::{
-    Immediate,
+    Architecture, Immediate,
     lir::{
-        Function, GlobalValueIdx, Instruction, InstructionId, TargetInstruction, Terminator, Ty,
-        Value, module::Declarations,
+        Function, GlobalValueIdx, Instruction, InstructionId, Terminator, Ty, Value,
+        intrinsic::IntrinsicExt, module::Declarations,
     },
+    mir::Target,
 };
 use slotmap::new_key_type;
 
@@ -41,26 +44,33 @@ impl Block {
     }
 }
 
-pub(crate) trait InstructionInserter<TI: TargetInstruction> {
+pub(crate) trait InstructionInserter {
     fn insert_instr(
         &mut self,
-        func: &mut Function<TI>,
-        instr: Instruction<TI>,
+        func: &mut Function,
+        instr: Instruction,
         ty: Option<Ty>,
     ) -> InstructionId;
-    fn insert_terminator(&mut self, func: &mut Function<TI>, terminator: Terminator);
+    fn insert_terminator(&mut self, func: &mut Function, terminator: Terminator);
 }
 
-pub(crate) struct Builder<'a, TI: TargetInstruction, I: InstructionInserter<TI>> {
+pub(crate) struct Builder<'a, I: InstructionInserter> {
     pub(crate) inserter: I,
-    pub(crate) func: &'a mut Function<TI>,
+    target: Option<&'a dyn Target>,
+    pub(crate) func: &'a mut Function,
     decls: &'a Declarations,
 }
 
-impl<'a, TI: TargetInstruction, I: InstructionInserter<TI>> Builder<'a, TI, I> {
-    pub(super) fn new(inserter: I, func: &'a mut Function<TI>, decls: &'a Declarations) -> Self {
+impl<'a, I: InstructionInserter> Builder<'a, I> {
+    pub(super) fn new(
+        inserter: I,
+        target: Option<&'a dyn Target>,
+        func: &'a mut Function,
+        decls: &'a Declarations,
+    ) -> Self {
         Self {
             inserter,
+            target,
             func,
             decls,
         }
@@ -202,6 +212,16 @@ impl<'a, TI: TargetInstruction, I: InstructionInserter<TI>> Builder<'a, TI, I> {
 
         self.inserter.insert_terminator(self.func, terminator);
     }
+
+    pub(crate) fn amd64(&mut self) -> amd64::Builder<'_, 'a, I> {
+        assert!(
+            self.target
+                .is_some_and(|target| target.arch() == Architecture::Amd64),
+            "to access amd64 intrinsics use amd64 target"
+        );
+
+        amd64::Builder(self)
+    }
 }
 
 fn imm_fits_in_ty(imm: Immediate, ty: Ty) -> bool {
@@ -237,11 +257,11 @@ impl<'a> AppendInstrInserter<'a> {
     }
 }
 
-impl<TI: TargetInstruction> InstructionInserter<TI> for AppendInstrInserter<'_> {
+impl InstructionInserter for AppendInstrInserter<'_> {
     fn insert_instr(
         &mut self,
-        func: &mut Function<TI>,
-        instr: Instruction<TI>,
+        func: &mut Function,
+        instr: Instruction,
         ty: Option<Ty>,
     ) -> InstructionId {
         let results = match &instr {
@@ -257,7 +277,7 @@ impl<TI: TargetInstruction> InstructionInserter<TI> for AppendInstrInserter<'_> 
             Instruction::IntToPtr { .. } => vec![Ty::PTR],
             Instruction::PtrToInt { .. } => vec![ty.unwrap()],
             Instruction::Or { lhs, .. } => vec![lhs.ty()],
-            Instruction::Target(instr) => instr.result_tys(ty),
+            Instruction::Intrinsic(intrinsic) => intrinsic.result_tys(ty),
         };
         let instr = func.create_instr(instr);
 
@@ -281,23 +301,23 @@ impl<TI: TargetInstruction> InstructionInserter<TI> for AppendInstrInserter<'_> 
         instr
     }
 
-    fn insert_terminator(&mut self, func: &mut Function<TI>, terminator: Terminator) {
+    fn insert_terminator(&mut self, func: &mut Function, terminator: Terminator) {
         func.block_mut(self.block).set_terminator(terminator);
     }
 }
 
-pub(super) struct BlocksIter<'a, TI: TargetInstruction> {
-    func: &'a Function<TI>,
+pub(super) struct BlocksIter<'a> {
+    func: &'a Function,
     next: Option<BlockId>,
 }
 
-impl<'a, TI: TargetInstruction> BlocksIter<'a, TI> {
-    pub(super) fn new(func: &'a Function<TI>, start: Option<BlockId>) -> Self {
+impl<'a> BlocksIter<'a> {
+    pub(super) fn new(func: &'a Function, start: Option<BlockId>) -> Self {
         Self { func, next: start }
     }
 }
 
-impl<TI: TargetInstruction> Iterator for BlocksIter<'_, TI> {
+impl Iterator for BlocksIter<'_> {
     type Item = BlockId;
 
     fn next(&mut self) -> Option<Self::Item> {

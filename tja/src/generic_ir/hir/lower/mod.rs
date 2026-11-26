@@ -8,15 +8,15 @@ use crate::{
     lir::{self, FunctionCursor, ModuleBuilder, ParamRanges},
     mir::{Abi, Target},
 };
-use std::collections::HashMap;
+use std::{collections::HashMap, rc::Rc};
 
-pub(crate) fn lower<T: Target>(
-    hir_module: hir::Module<T::TargetInstruction>,
+pub(crate) fn lower(
+    hir_module: hir::Module,
     ty_storage: &TyStorage,
-    target: &T,
-) -> lir::Module<<T::TargetInstruction as hir::InternalTargetInstruction>::LirTargetInstr> {
+    target: Rc<dyn Target>,
+) -> lir::Module {
     let (decls, param_ranges) = lower_decls(&hir_module.decls, ty_storage, target.abi());
-    let mut lir_module = lir::Module::new(decls);
+    let mut lir_module = lir::Module::new(decls, hir_module.target.clone());
     let mut builder = ModuleBuilder::new(&mut lir_module);
 
     lower_global_vars(&hir_module, &mut builder, ty_storage, target.abi());
@@ -35,10 +35,10 @@ pub(crate) fn lower<T: Target>(
     lir_module
 }
 
-fn lower_decls<TI: hir::TargetInstruction>(
+fn lower_decls(
     hir_decls: &hir::module::Declarations,
     ty_storage: &TyStorage,
-    abi: &dyn Abi<TargetInstruction = TI>,
+    abi: &dyn Abi,
 ) -> (lir::module::Declarations, HashMap<FunctionIdx, ParamRanges>) {
     let (funcs, param_ranges) = hir_decls
         .funcs
@@ -71,11 +71,11 @@ fn lower_decls<TI: hir::TargetInstruction>(
     )
 }
 
-fn lower_global_vars<TI: hir::TargetInstruction>(
-    module: &hir::Module<TI>,
-    builder: &mut ModuleBuilder<TI::LirTargetInstr>,
+fn lower_global_vars(
+    module: &hir::Module,
+    builder: &mut ModuleBuilder,
     ty_storage: &TyStorage,
-    abi: &dyn Abi<TargetInstruction = TI>,
+    abi: &dyn Abi,
 ) {
     for (&idx, var) in &module.global_vars {
         let ty = module.decls.global_vars[idx].ty;

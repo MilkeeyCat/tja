@@ -3,13 +3,13 @@ pub mod mir;
 
 pub use generic_ir::hir;
 pub(crate) use generic_ir::lir;
-pub use generic_ir::target_instrs::*;
 
 use crate::{
     hir::{Module, TyStorage, lower},
     mir::Target,
 };
 use derive_more::{Display, From};
+use std::rc::Rc;
 use tja_macros::define_index_type;
 
 define_index_type! {
@@ -20,14 +20,23 @@ define_index_type! {
     pub struct FunctionIdx = usize;
 }
 
+#[derive(PartialEq)]
+pub enum Architecture {
+    Amd64,
+}
+
 #[derive(From, Clone, Copy, Display)]
 #[from(u8, i8, u16, i16, u32, i32, i64)]
 pub struct Immediate(i64);
 
-pub fn compile<T: Target, M: Into<Module<T::TargetInstruction>>>(
-    module: M,
-    ty_storage: &TyStorage,
-    target: &T,
-) {
-    lower(module.into(), ty_storage, target);
+pub fn compile(module: Module, ty_storage: &TyStorage, target: Rc<dyn Target>) {
+    assert!(
+        module
+            .target
+            .as_ref()
+            .is_none_or(|current| Rc::ptr_eq(current, &target)),
+        "`compile` must be called with the exact same `dyn Target` `Module` has"
+    );
+
+    lower(module, ty_storage, target);
 }

@@ -1,6 +1,7 @@
 pub(crate) mod basic_block;
 mod function;
 pub(crate) mod instruction;
+pub(crate) mod intrinsic;
 pub(crate) mod module;
 pub(crate) mod signature;
 mod ty;
@@ -17,14 +18,8 @@ pub(crate) use module::{
 pub(crate) use signature::{ParamRanges, Signature};
 pub(crate) use ty::Ty;
 
-use crate::{FunctionIdx, GlobalVariableIdx, Immediate, generic_ir::target_instrs};
-use instruction::DisplayInstr;
+use crate::{FunctionIdx, GlobalVariableIdx, Immediate};
 use std::{collections::BTreeMap, fmt::Display};
-
-pub(crate) trait TargetInstruction: target_instrs::InstrName + Sized {
-    fn fmt(&self, ctx: &DisplayInstr<Self>, f: &mut std::fmt::Formatter<'_>);
-    fn result_tys(&self, ty: Option<Ty>) -> Vec<Ty>;
-}
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Value {
@@ -83,12 +78,12 @@ pub(crate) enum GlobalVariable {
     Value(Vec<(usize, GlobalVariableValue)>),
 }
 
-pub(crate) struct DisplayGlobalVariable<'a, TI: TargetInstruction> {
-    module: &'a Module<TI>,
+pub(crate) struct DisplayGlobalVariable<'a> {
+    module: &'a Module,
     var: GlobalVariableIdx,
 }
 
-impl<TI: TargetInstruction> Display for DisplayGlobalVariable<'_, TI> {
+impl Display for DisplayGlobalVariable<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let decl = &self.module.decls.global_vars[self.var];
         let global = self.module.global_vars.get(&self.var);

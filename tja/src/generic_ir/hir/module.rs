@@ -1,14 +1,15 @@
 use crate::{
-    Amd64Instruction, DefaultInstruction,
     hir::{
         DisplayGlobalVariable, Function, FunctionIdx, GlobalVariable, GlobalVariableIdx, Signature,
-        TargetInstruction, TyIdx, TyStorage, function::DisplayFunction,
+        TyIdx, TyStorage, function::DisplayFunction,
     },
+    mir::Target,
 };
 use index_vec::IndexVec;
 use std::{
     collections::{HashMap, HashSet},
     fmt::Display,
+    rc::Rc,
 };
 
 pub(super) struct FunctionDeclaration {
@@ -73,22 +74,33 @@ impl Declarations {
 }
 
 #[derive(Default)]
-pub struct Module<TI: TargetInstruction> {
+pub struct Module {
+    pub(crate) target: Option<Rc<dyn Target>>,
     pub(super) decls: Declarations,
-    pub(super) funcs: HashMap<FunctionIdx, Function<TI>>,
+    pub(super) funcs: HashMap<FunctionIdx, Function>,
     pub(super) global_vars: HashMap<GlobalVariableIdx, GlobalVariable>,
 }
 
-impl<TI: TargetInstruction> Module<TI> {
+impl Module {
     pub fn new() -> Self {
         Self {
+            target: None,
             decls: Declarations::default(),
             funcs: HashMap::new(),
             global_vars: HashMap::new(),
         }
     }
 
-    pub fn display<'a>(&'a self, ty_storage: &'a TyStorage) -> DisplayModule<'a, TI> {
+    pub fn with_target(target: Rc<dyn Target>) -> Self {
+        Self {
+            target: Some(target),
+            decls: Declarations::default(),
+            funcs: HashMap::new(),
+            global_vars: HashMap::new(),
+        }
+    }
+
+    pub fn display<'a>(&'a self, ty_storage: &'a TyStorage) -> DisplayModule<'a> {
         DisplayModule {
             module: self,
             ty_storage,
@@ -99,7 +111,7 @@ impl<TI: TargetInstruction> Module<TI> {
         &'a self,
         ty_storage: &'a TyStorage,
         func: FunctionIdx,
-    ) -> DisplayFunction<'a, TI> {
+    ) -> DisplayFunction<'a> {
         DisplayFunction::new(self, ty_storage, func)
     }
 
@@ -107,56 +119,22 @@ impl<TI: TargetInstruction> Module<TI> {
         &'a self,
         ty_storage: &'a TyStorage,
         var: GlobalVariableIdx,
-    ) -> DisplayGlobalVariable<'a, TI> {
+    ) -> DisplayGlobalVariable<'a> {
         DisplayGlobalVariable {
             module: self,
             ty_storage,
             var,
         }
     }
-
-    fn convert<TI2: TargetInstruction + From<TI>>(self) -> Module<TI2> {
-        Module {
-            decls: self.decls,
-            funcs: self
-                .funcs
-                .into_iter()
-                .map(|(idx, func)| (idx, func.convert()))
-                .collect(),
-            global_vars: self.global_vars,
-        }
-    }
 }
 
-macro_rules! impl_from_default_instr {
-    ($($ty:ty),+ $(,)*) => {
-        $(
-            impl From<DefaultInstruction> for $ty {
-                fn from(_instr: DefaultInstruction) -> Self {
-                    unreachable!();
-                }
-            }
-
-            impl From<Module<DefaultInstruction>> for Module<$ty> {
-                fn from(module: Module<DefaultInstruction>) -> Self {
-                    module.convert()
-                }
-            }
-        )+
-    };
-}
-
-impl_from_default_instr! {
-    Amd64Instruction,
-}
-
-pub struct Builder<'a, TI: TargetInstruction> {
-    module: &'a mut Module<TI>,
+pub struct Builder<'a> {
+    module: &'a mut Module,
     ty_storage: &'a TyStorage,
 }
 
-impl<'a, TI: TargetInstruction> Builder<'a, TI> {
-    pub fn new(module: &'a mut Module<TI>, ty_storage: &'a TyStorage) -> Self {
+impl<'a> Builder<'a> {
+    pub fn new(module: &'a mut Module, ty_storage: &'a TyStorage) -> Self {
         Self { module, ty_storage }
     }
 
@@ -196,12 +174,12 @@ impl<'a, TI: TargetInstruction> Builder<'a, TI> {
     }
 }
 
-pub struct DisplayModule<'a, TI: TargetInstruction> {
-    module: &'a Module<TI>,
+pub struct DisplayModule<'a> {
+    module: &'a Module,
     ty_storage: &'a TyStorage,
 }
 
-impl<TI: TargetInstruction> Display for DisplayModule<'_, TI> {
+impl Display for DisplayModule<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         for idx in self.module.decls.global_vars.indices() {
             writeln!(

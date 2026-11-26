@@ -1,13 +1,13 @@
 use crate::{
     FunctionIdx,
     lir::{
-        Block, BlockBuilder, BlockId, Instruction, InstructionId, Module, TargetInstruction, Ty,
-        Value,
+        Block, BlockBuilder, BlockId, Instruction, InstructionId, Module, Ty, Value,
         basic_block::{AppendInstrInserter, BlocksIter},
         instruction::{DisplayInstr, DisplayTerminator, InstrsIter},
         module::Declarations,
         signature,
     },
+    mir::Target,
 };
 use slotmap::SlotMap;
 use std::{
@@ -15,8 +15,8 @@ use std::{
     fmt::Display,
 };
 
-struct InstructionNode<TI: TargetInstruction> {
-    instr: Instruction<TI>,
+struct InstructionNode {
+    instr: Instruction,
     prev: Option<InstructionId>,
     next: Option<InstructionId>,
 }
@@ -27,16 +27,16 @@ struct BlockNode {
     next: Option<BlockId>,
 }
 
-pub(crate) struct Function<TI: TargetInstruction> {
+pub(crate) struct Function {
     pub(crate) idx: FunctionIdx,
-    instrs: SlotMap<InstructionId, InstructionNode<TI>>,
+    instrs: SlotMap<InstructionId, InstructionNode>,
     instr_results: HashMap<InstructionId, Vec<Value>>,
     blocks: SlotMap<BlockId, BlockNode>,
     first_block: Option<BlockId>,
     last_block: Option<BlockId>,
 }
 
-impl<TI: TargetInstruction> Function<TI> {
+impl Function {
     pub(super) fn new(idx: FunctionIdx) -> Self {
         Self {
             idx,
@@ -48,7 +48,7 @@ impl<TI: TargetInstruction> Function<TI> {
         }
     }
 
-    pub(super) fn create_instr(&mut self, instr: Instruction<TI>) -> InstructionId {
+    pub(super) fn create_instr(&mut self, instr: Instruction) -> InstructionId {
         self.instrs.insert(InstructionNode {
             instr,
             prev: None,
@@ -117,11 +117,11 @@ impl<TI: TargetInstruction> Function<TI> {
         self.instrs.get(instr)?.next
     }
 
-    pub(super) fn blocks_iter<'a>(&'a self) -> BlocksIter<'a, TI> {
+    pub(super) fn blocks_iter<'a>(&'a self) -> BlocksIter<'a> {
         BlocksIter::new(self, self.first_block)
     }
 
-    pub(super) fn instrs_iter<'a>(&'a self, block: BlockId) -> InstrsIter<'a, TI> {
+    pub(super) fn instrs_iter<'a>(&'a self, block: BlockId) -> InstrsIter<'a> {
         InstrsIter::new(self, self.blocks[block].block.first_instr)
     }
 
@@ -137,7 +137,7 @@ impl<TI: TargetInstruction> Function<TI> {
         &mut self.blocks[block].block
     }
 
-    pub(super) fn instr(&self, instr: InstructionId) -> &Instruction<TI> {
+    pub(super) fn instr(&self, instr: InstructionId) -> &Instruction {
         &self.instrs[instr].instr
     }
 
@@ -146,7 +146,7 @@ impl<TI: TargetInstruction> Function<TI> {
         instr: InstructionId,
         decls: &'a Declarations,
         instr_to_idx: &'a BTreeMap<InstructionId, usize>,
-    ) -> DisplayInstr<'a, TI> {
+    ) -> DisplayInstr<'a> {
         DisplayInstr::new(decls, self, instr_to_idx, instr)
     }
 
@@ -154,20 +154,22 @@ impl<TI: TargetInstruction> Function<TI> {
         &'a self,
         block: BlockId,
         instr_to_idx: &'a BTreeMap<InstructionId, usize>,
-    ) -> DisplayTerminator<'a, TI> {
+    ) -> DisplayTerminator<'a> {
         DisplayTerminator::new(self, instr_to_idx, block)
     }
 }
 
-pub(crate) struct Cursor<'a, TI: TargetInstruction> {
-    pub(crate) func: &'a mut Function<TI>,
+pub(crate) struct Cursor<'a> {
+    target: Option<&'a dyn Target>,
+    pub(crate) func: &'a mut Function,
     pub(crate) decls: &'a Declarations,
     current_block: Option<BlockId>,
 }
 
-impl<'a, TI: TargetInstruction> Cursor<'a, TI> {
-    pub(crate) fn new(module: &'a mut Module<TI>, func: FunctionIdx) -> Self {
+impl<'a> Cursor<'a> {
+    pub(crate) fn new(module: &'a mut Module, func: FunctionIdx) -> Self {
         Self {
+            target: module.target.as_deref(),
             func: module.funcs.get_mut(&func).unwrap(),
             decls: &module.decls,
             current_block: None,
@@ -199,31 +201,32 @@ impl<'a, TI: TargetInstruction> Cursor<'a, TI> {
         self.current_block = Some(block);
     }
 
-    pub(crate) fn block_builder<'s>(&'s mut self) -> BlockBuilder<'s, TI, AppendInstrInserter<'s>> {
+    pub(crate) fn block_builder<'s>(&'s mut self) -> BlockBuilder<'s, AppendInstrInserter<'s>> {
         BlockBuilder::new(
             AppendInstrInserter::new(
                 self.decls,
                 self.current_block
                     .expect("basic block must be selected, consider calling `select_block` first"),
             ),
+            self.target,
             self.func,
             self.decls,
         )
     }
 }
 
-pub(crate) struct DisplayFunction<'a, TI: TargetInstruction> {
-    module: &'a Module<TI>,
+pub(crate) struct DisplayFunction<'a> {
+    module: &'a Module,
     func: FunctionIdx,
 }
 
-impl<'a, TI: TargetInstruction> DisplayFunction<'a, TI> {
-    pub(super) fn new(module: &'a Module<TI>, func: FunctionIdx) -> Self {
+impl<'a> DisplayFunction<'a> {
+    pub(super) fn new(module: &'a Module, func: FunctionIdx) -> Self {
         Self { module, func }
     }
 }
 
-impl<TI: TargetInstruction> Display for DisplayFunction<'_, TI> {
+impl Display for DisplayFunction<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let decl = &self.module.decls.funcs[self.func];
         let func = self.module.funcs.get(&self.func);

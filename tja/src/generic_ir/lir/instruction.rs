@@ -1,6 +1,9 @@
 use crate::{
     Immediate,
-    lir::{BlockId, Function, GlobalValueIdx, TargetInstruction, Value, module::Declarations},
+    generic_ir::intrinsic::{AnyIntrinsic, Intrinsic},
+    lir::{
+        BlockId, Function, GlobalValueIdx, Value, intrinsic::IntrinsicExt, module::Declarations,
+    },
 };
 use slotmap::new_key_type;
 use smallvec::SmallVec;
@@ -10,7 +13,7 @@ new_key_type! {
     pub(crate) struct InstructionId;
 }
 
-pub(crate) enum Instruction<TI: TargetInstruction> {
+pub(crate) enum Instruction {
     Iconst { imm: Immediate },
     Load { ptr: Value },
     Store { ptr: Value, value: Value },
@@ -23,10 +26,10 @@ pub(crate) enum Instruction<TI: TargetInstruction> {
     IntToPtr { int: Value },
     PtrToInt { ptr: Value },
     Or { lhs: Value, rhs: Value },
-    Target(TI),
+    Intrinsic(AnyIntrinsic),
 }
 
-impl<TI: TargetInstruction> Instruction<TI> {
+impl Instruction {
     fn name(&self) -> &'static str {
         match self {
             Self::Iconst { .. } => "iconst",
@@ -41,7 +44,7 @@ impl<TI: TargetInstruction> Instruction<TI> {
             Self::IntToPtr { .. } => "int_to_ptr",
             Self::PtrToInt { .. } => "ptr_to_int",
             Self::Or { .. } => "or",
-            Self::Target(instr) => instr.name(),
+            Self::Intrinsic(intrinsic) => intrinsic.name(),
         }
     }
 }
@@ -58,18 +61,18 @@ impl Terminator {
     }
 }
 
-pub(super) struct InstrsIter<'a, TI: TargetInstruction> {
-    func: &'a Function<TI>,
+pub(super) struct InstrsIter<'a> {
+    func: &'a Function,
     next: Option<InstructionId>,
 }
 
-impl<'a, TI: TargetInstruction> InstrsIter<'a, TI> {
-    pub(super) fn new(func: &'a Function<TI>, start: Option<InstructionId>) -> Self {
+impl<'a> InstrsIter<'a> {
+    pub(super) fn new(func: &'a Function, start: Option<InstructionId>) -> Self {
         Self { func, next: start }
     }
 }
 
-impl<TI: TargetInstruction> Iterator for InstrsIter<'_, TI> {
+impl Iterator for InstrsIter<'_> {
     type Item = InstructionId;
 
     fn next(&mut self) -> Option<Self::Item> {
@@ -81,17 +84,17 @@ impl<TI: TargetInstruction> Iterator for InstrsIter<'_, TI> {
     }
 }
 
-pub(crate) struct DisplayInstr<'a, TI: TargetInstruction> {
+pub(crate) struct DisplayInstr<'a> {
     decls: &'a Declarations,
-    func: &'a Function<TI>,
+    func: &'a Function,
     instr_to_idx: &'a BTreeMap<InstructionId, usize>,
     instr: InstructionId,
 }
 
-impl<'a, TI: TargetInstruction> DisplayInstr<'a, TI> {
+impl<'a> DisplayInstr<'a> {
     pub(super) fn new(
         decls: &'a Declarations,
-        func: &'a Function<TI>,
+        func: &'a Function,
         instr_to_idx: &'a BTreeMap<InstructionId, usize>,
         instr: InstructionId,
     ) -> Self {
@@ -104,7 +107,7 @@ impl<'a, TI: TargetInstruction> DisplayInstr<'a, TI> {
     }
 }
 
-impl<TI: TargetInstruction> Display for DisplayInstr<'_, TI> {
+impl Display for DisplayInstr<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut iter = self.func.instr_results(self.instr).iter().peekable();
         let has_results = iter.peek().is_some();
@@ -191,22 +194,22 @@ impl<TI: TargetInstruction> Display for DisplayInstr<'_, TI> {
                     rhs.display(self.instr_to_idx),
                 )?;
             }
-            Instruction::Target(instr) => instr.fmt(self, f),
+            Instruction::Intrinsic(intrinsic) => intrinsic.fmt(self, f),
         };
 
         Ok(())
     }
 }
 
-pub(super) struct DisplayTerminator<'a, TI: TargetInstruction> {
-    func: &'a Function<TI>,
+pub(super) struct DisplayTerminator<'a> {
+    func: &'a Function,
     instr_to_idx: &'a BTreeMap<InstructionId, usize>,
     block: BlockId,
 }
 
-impl<'a, TI: TargetInstruction> DisplayTerminator<'a, TI> {
+impl<'a> DisplayTerminator<'a> {
     pub(super) fn new(
-        func: &'a Function<TI>,
+        func: &'a Function,
         instr_to_idx: &'a BTreeMap<InstructionId, usize>,
         block: BlockId,
     ) -> Self {
@@ -218,7 +221,7 @@ impl<'a, TI: TargetInstruction> DisplayTerminator<'a, TI> {
     }
 }
 
-impl<TI: TargetInstruction> Display for DisplayTerminator<'_, TI> {
+impl Display for DisplayTerminator<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let terminator = self.func.block(self.block).terminator();
 

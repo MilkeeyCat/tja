@@ -11,56 +11,50 @@ use instruction::{Instruction, InstructionId};
 use register::{PhysicalRegister, Register, VregIdx};
 
 use crate::{
-    hir::{self, FuncLoweringCtx, TargetInstruction, TyStorage},
+    Architecture,
+    hir::{self, FuncLoweringCtx, TyStorage},
     lir::{self, ParamRanges},
 };
 
 pub(crate) trait InternalTarget {
-    type GenericInstr: TargetInstruction;
-    type TargetInstr: Instruction;
-
-    fn abi(&self) -> &dyn Abi<TargetInstruction = Self::GenericInstr>;
+    fn abi(&self) -> &dyn Abi;
 }
 
 #[allow(private_bounds)]
-pub trait Target: InternalTarget<GenericInstr = Self::TargetInstruction> {
-    type TargetInstruction: TargetInstruction;
+pub trait Target: InternalTarget {
+    fn arch(&self) -> Architecture;
 }
 
-impl<TI: TargetInstruction, IT: InternalTarget<GenericInstr = TI>> Target for IT {
-    type TargetInstruction = TI;
+pub(crate) trait Isa {
+    type Instr: Instruction;
 }
 
 pub(crate) trait Abi {
-    type TargetInstruction: TargetInstruction;
-
     fn field_offset(&self, ty_storage: &TyStorage, fields: &[hir::TyIdx], idx: usize) -> usize;
     fn hir_ty_size(&self, ty_storage: &TyStorage, ty: hir::TyIdx) -> usize;
     fn lir_ty_size(&self, ty: lir::Ty) -> usize;
     fn alignment(&self, ty_storage: &TyStorage, ty: hir::TyIdx) -> usize;
 
-    fn calling_conv(&self) -> &dyn CallingConvention<TargetInstruction = Self::TargetInstruction>;
+    fn calling_conv(&self) -> &dyn CallingConvention;
 }
 
 pub(crate) trait CallingConvention {
-    type TargetInstruction: TargetInstruction;
-
     fn lower_signature(
         &self,
-        abi: &dyn Abi<TargetInstruction = Self::TargetInstruction>,
+        abi: &dyn Abi,
         ty_storage: &TyStorage,
         sig: &hir::Signature,
     ) -> (lir::Signature, ParamRanges);
     fn lower_entry_block_params(
         &self,
-        ctx: &mut FuncLoweringCtx<'_, Self::TargetInstruction>,
+        ctx: &mut FuncLoweringCtx<'_>,
         hir_params: &[hir::Value],
         lir_params: &[(lir::signature::Value, lir::Value)],
         param_ranges: &ParamRanges,
     );
     fn lower_ret(
         &self,
-        ctx: &mut FuncLoweringCtx<'_, Self::TargetInstruction>,
+        ctx: &mut FuncLoweringCtx<'_>,
         value: Option<(hir::Value, &[lir::signature::Value])>,
     );
 }
