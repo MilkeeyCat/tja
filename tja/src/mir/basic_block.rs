@@ -2,7 +2,7 @@ use crate::mir::{InstructionId, VregIdx};
 use slotmap::new_key_type;
 
 new_key_type! {
-    pub(super) struct BlockId;
+    pub(crate) struct BlockId;
 }
 
 pub(super) struct Block {

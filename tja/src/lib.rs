@@ -1,15 +1,12 @@
-mod generic_ir;
-pub mod mir;
+pub mod hir;
+mod lir;
+mod mir;
+pub mod target;
 
-pub use generic_ir::hir;
-pub(crate) use generic_ir::lir;
-
-use crate::{
-    hir::{Module, TyStorage, lower},
-    mir::Target,
-};
+use crate::hir::{Module, TyStorage, lower};
 use derive_more::{Display, From};
 use std::rc::Rc;
+use target::Target;
 use tja_macros::define_index_type;
 
 define_index_type! {
