@@ -39,7 +39,7 @@ struct BlockNode {
 }
 
 pub(crate) struct Function {
-    pub(super) idx: FunctionIdx,
+    pub(crate) idx: FunctionIdx,
     instrs: SlotMap<InstructionId, InstructionNode>,
     instr_results: HashMap<InstructionId, Vec<Value>>,
     blocks: SlotMap<BlockId, BlockNode>,
@@ -116,7 +116,7 @@ impl Function {
             .unwrap_or(&[])
     }
 
-    pub(super) fn block_params(&self, block: BlockId) -> &[Value] {
+    pub(crate) fn block_params(&self, block: BlockId) -> &[Value] {
         &self.block(block).params
     }
 
@@ -128,11 +128,11 @@ impl Function {
         self.instrs.get(instr)?.next
     }
 
-    pub(super) fn blocks_iter<'a>(&'a self) -> BlocksIter<'a> {
+    pub(crate) fn blocks_iter<'a>(&'a self) -> BlocksIter<'a> {
         BlocksIter::new(self, self.first_block)
     }
 
-    pub(super) fn instrs_iter<'a>(&'a self, block: BlockId) -> InstrsIter<'a> {
+    pub(crate) fn instrs_iter<'a>(&'a self, block: BlockId) -> InstrsIter<'a> {
         InstrsIter::new(self, self.blocks[block].block.first_instr)
     }
 
@@ -144,11 +144,11 @@ impl Function {
         &mut self.blocks[block].block
     }
 
-    pub(super) fn instr(&self, instr: InstructionId) -> &Instruction {
+    pub(crate) fn instr(&self, instr: InstructionId) -> &Instruction {
         &self.instrs[instr].instr
     }
 
-    pub(super) fn terminator(&self, block: BlockId) -> &Terminator {
+    pub(crate) fn terminator(&self, block: BlockId) -> &Terminator {
         self.block(block).terminator()
     }
 

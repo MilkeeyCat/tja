@@ -1,5 +1,6 @@
 use crate::{
-    hir::{FuncLoweringCtx, InstructionId, TyIdx, TyStorage, instruction::DisplayInstr},
+    hir::{InstructionId, TyIdx, TyStorage, instruction::DisplayInstr},
+    lir::build,
     target::amd64::Intrinsic,
 };
 
@@ -16,7 +17,7 @@ impl super::IntrinsicExt for Intrinsic {
         }
     }
 
-    fn lower(&self, ctx: &mut FuncLoweringCtx<'_>, instr: InstructionId) {
+    fn lower(&self, ctx: &mut build::FunctionCtx<'_>, instr: InstructionId) {
         match self {
             Self::Rdtsc => {
                 let value = ctx.hir_func.instr_results(instr)[0];

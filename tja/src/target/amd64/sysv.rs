@@ -1,6 +1,6 @@
 use crate::{
-    hir::{self, FuncLoweringCtx, TyStorage},
-    lir::{self, ParamRanges, Ty},
+    hir::{self, TyStorage},
+    lir::{self, ParamRanges, Ty, build},
     target::{Abi, CallingConvention},
 };
 
@@ -256,7 +256,7 @@ impl CallingConvention for CallingConv {
 
     fn lower_entry_block_params(
         &self,
-        ctx: &mut FuncLoweringCtx<'_>,
+        ctx: &mut build::FunctionCtx<'_>,
         hir_params: &[hir::Value],
         lir_params: &[(lir::signature::Value, lir::Value)],
         param_ranges: &ParamRanges,
@@ -334,7 +334,7 @@ impl CallingConvention for CallingConv {
 
     fn lower_ret(
         &self,
-        ctx: &mut FuncLoweringCtx<'_>,
+        ctx: &mut build::FunctionCtx<'_>,
         value: Option<(hir::Value, &[lir::signature::Value])>,
     ) {
         let values = if let Some((value, sig_values)) = value {

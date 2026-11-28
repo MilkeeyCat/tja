@@ -175,7 +175,7 @@ impl InternalInstructionInserter for AppendInstrInserter<'_> {
     }
 }
 
-pub(super) struct BlocksIter<'a> {
+pub(crate) struct BlocksIter<'a> {
     func: &'a Function,
     next: Option<BlockId>,
 }

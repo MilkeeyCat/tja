@@ -7,7 +7,7 @@ use crate::{
 use smallvec::SmallVec;
 use std::collections::HashMap;
 
-pub(crate) struct FuncLoweringCtx<'a> {
+pub(crate) struct FunctionCtx<'a> {
     pub(crate) lir_func_cursor: FunctionCursor<'a>,
     pub(crate) ty_storage: &'a TyStorage,
     pub(crate) abi: &'a dyn Abi,
@@ -17,7 +17,7 @@ pub(crate) struct FuncLoweringCtx<'a> {
     values: HashMap<hir::Value, SmallVec<[lir::Value; 1]>>,
 }
 
-impl FuncLoweringCtx<'_> {
+impl FunctionCtx<'_> {
     pub(crate) fn lower_value(&mut self, value: hir::Value, values: Vec<lir::Value>) {
         assert!(self.values.insert(value, values.into()).is_none());
     }
@@ -108,14 +108,14 @@ impl FuncLoweringCtx<'_> {
     }
 }
 
-pub(super) fn lower(
+pub(super) fn build(
     func: &Function,
     ty_storage: &TyStorage,
     param_ranges: &HashMap<FunctionIdx, ParamRanges>,
     abi: &dyn Abi,
     cursor: FunctionCursor,
 ) {
-    let mut ctx = FuncLoweringCtx {
+    let mut ctx = FunctionCtx {
         hir_func: func,
         ty_storage,
         param_ranges,

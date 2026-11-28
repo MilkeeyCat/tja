@@ -3,8 +3,8 @@ pub(crate) mod intrinsic;
 
 use crate::{
     Architecture,
-    hir::{self, FuncLoweringCtx, TyStorage},
-    lir::{self, ParamRanges},
+    hir::{self, TyStorage},
+    lir::{self, ParamRanges, build},
 };
 
 pub(crate) trait InternalTarget {
@@ -38,7 +38,7 @@ pub(crate) trait CallingConvention {
 
     fn lower_entry_block_params(
         &self,
-        ctx: &mut FuncLoweringCtx<'_>,
+        ctx: &mut build::FunctionCtx<'_>,
         hir_params: &[hir::Value],
         lir_params: &[(lir::signature::Value, lir::Value)],
         param_ranges: &ParamRanges,
@@ -46,7 +46,7 @@ pub(crate) trait CallingConvention {
 
     fn lower_ret(
         &self,
-        ctx: &mut FuncLoweringCtx<'_>,
+        ctx: &mut build::FunctionCtx<'_>,
         value: Option<(hir::Value, &[lir::signature::Value])>,
     );
 }

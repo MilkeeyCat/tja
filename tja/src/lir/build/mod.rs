@@ -1,6 +1,6 @@
 mod function;
 
-pub(crate) use function::FuncLoweringCtx;
+pub(crate) use function::FunctionCtx;
 
 use crate::{
     FunctionIdx,
@@ -10,7 +10,7 @@ use crate::{
 };
 use std::{collections::HashMap, rc::Rc};
 
-pub(crate) fn lower(
+pub(crate) fn module(
     hir_module: hir::Module,
     ty_storage: &TyStorage,
     target: Rc<dyn Target>,
@@ -23,7 +23,7 @@ pub(crate) fn lower(
 
     for (&idx, func) in &hir_module.funcs {
         builder.define_function(idx);
-        function::lower(
+        function::build(
             func,
             ty_storage,
             &param_ranges,

@@ -12,21 +12,21 @@ use std::{
     rc::Rc,
 };
 
-pub(super) struct FunctionDeclaration {
-    pub(super) name: String,
-    pub(super) sig: Signature,
+pub(crate) struct FunctionDeclaration {
+    pub(crate) name: String,
+    pub(crate) sig: Signature,
 }
 
-pub(super) struct GlobalVariableDeclaration {
-    pub(super) name: String,
-    pub(super) ty: TyIdx,
+pub(crate) struct GlobalVariableDeclaration {
+    pub(crate) name: String,
+    pub(crate) ty: TyIdx,
 }
 
 #[derive(Default)]
-pub(super) struct Declarations {
+pub(crate) struct Declarations {
     names: HashSet<String>,
-    pub(super) funcs: IndexVec<FunctionIdx, FunctionDeclaration>,
-    pub(super) global_vars: IndexVec<GlobalVariableIdx, GlobalVariableDeclaration>,
+    pub(crate) funcs: IndexVec<FunctionIdx, FunctionDeclaration>,
+    pub(crate) global_vars: IndexVec<GlobalVariableIdx, GlobalVariableDeclaration>,
 }
 
 impl Declarations {
@@ -76,9 +76,9 @@ impl Declarations {
 #[derive(Default)]
 pub struct Module {
     pub(crate) target: Option<Rc<dyn Target>>,
-    pub(super) decls: Declarations,
-    pub(super) funcs: HashMap<FunctionIdx, Function>,
-    pub(super) global_vars: HashMap<GlobalVariableIdx, GlobalVariable>,
+    pub(crate) decls: Declarations,
+    pub(crate) funcs: HashMap<FunctionIdx, Function>,
+    pub(crate) global_vars: HashMap<GlobalVariableIdx, GlobalVariable>,
 }
 
 impl Module {

@@ -3,7 +3,7 @@ mod lir;
 mod mir;
 pub mod target;
 
-use crate::hir::{Module, TyStorage, lower};
+use crate::hir::{Module, TyStorage};
 use derive_more::{Display, From};
 use std::rc::Rc;
 use target::Target;
@@ -35,5 +35,5 @@ pub fn compile(module: Module, ty_storage: &TyStorage, target: Rc<dyn Target>) {
         "`compile` must be called with the exact same `dyn Target` `Module` has"
     );
 
-    lower(module, ty_storage, target);
+    lir::build(module, ty_storage, target);
 }

@@ -38,7 +38,7 @@ impl Terminator {
     }
 }
 
-pub(super) struct InstrsIter<'a> {
+pub(crate) struct InstrsIter<'a> {
     func: &'a Function,
     next: Option<InstructionId>,
 }

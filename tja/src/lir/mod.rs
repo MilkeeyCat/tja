@@ -1,4 +1,5 @@
 pub(crate) mod basic_block;
+pub(crate) mod build;
 mod function;
 pub(crate) mod instruction;
 pub(crate) mod intrinsic;
@@ -8,6 +9,7 @@ mod ty;
 
 pub(crate) use basic_block::BlockBuilder;
 use basic_block::{Block, BlockId};
+pub(crate) use build::module as build;
 use function::Function;
 pub(crate) use function::FunctionCursor;
 pub(crate) use instruction::{Instruction, InstructionId, Terminator};

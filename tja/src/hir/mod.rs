@@ -3,17 +3,15 @@ pub(crate) mod constant;
 mod function;
 pub(crate) mod instruction;
 pub(crate) mod intrinsic;
-mod lower;
-mod module;
+pub(crate) mod module;
 mod ty;
 
 use basic_block::Block;
 pub use basic_block::{BlockBuilder, BlockId, InstructionInserter};
 pub use constant::Constant;
-use function::Function;
+pub(crate) use function::Function;
 pub use function::{FunctionCursor, Signature};
 pub(crate) use instruction::{Instruction, InstructionId, Terminator};
-pub(crate) use lower::{FuncLoweringCtx, lower};
 pub use module::{Module, ModuleBuilder};
 pub use ty::{Ty, TyIdx, TyStorage};
 
