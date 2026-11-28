@@ -19,7 +19,7 @@ pub(crate) use ty::Ty;
 
 use crate::{FunctionIdx, GlobalVariableIdx, Immediate};
 use derive_more::From;
-use std::{collections::BTreeMap, fmt::Display};
+use std::{collections::BTreeMap, fmt};
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Value {
@@ -56,8 +56,8 @@ pub(crate) struct DisplayValue<'a> {
     value: &'a Value,
 }
 
-impl Display for DisplayValue<'_> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl fmt::Display for DisplayValue<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.value {
             Value::Param { idx, .. } => write!(f, "p{}", idx),
             Value::Instruction {
@@ -83,8 +83,8 @@ pub(crate) struct DisplayGlobalVariable<'a> {
     var: GlobalVariableIdx,
 }
 
-impl Display for DisplayGlobalVariable<'_> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl fmt::Display for DisplayGlobalVariable<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let decl = &self.module.decls.global_vars[self.var];
         let global = self.module.global_vars.get(&self.var);
 

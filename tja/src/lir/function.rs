@@ -12,7 +12,7 @@ use crate::{
 use slotmap::SlotMap;
 use std::{
     collections::{BTreeMap, HashMap},
-    fmt::Display,
+    fmt,
 };
 
 struct InstructionNode {
@@ -228,8 +228,8 @@ impl<'a> DisplayFunction<'a> {
     }
 }
 
-impl Display for DisplayFunction<'_> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl fmt::Display for DisplayFunction<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let decl = &self.module.decls.funcs[self.func];
         let func = self.module.funcs.get(&self.func);
 

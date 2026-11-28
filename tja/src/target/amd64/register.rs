@@ -1,4 +1,5 @@
 use crate::mir::PhysicalRegister;
+use std::fmt;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Register(u8);

@@ -7,7 +7,7 @@ use crate::{
 };
 use slotmap::new_key_type;
 use smallvec::SmallVec;
-use std::{collections::BTreeMap, fmt::Display};
+use std::{collections::BTreeMap, fmt};
 
 new_key_type! {
     pub(crate) struct InstructionId;
@@ -107,8 +107,8 @@ impl<'a> DisplayInstruction<'a> {
     }
 }
 
-impl Display for DisplayInstruction<'_> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl fmt::Display for DisplayInstruction<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let mut iter = self.func.instr_results(self.instr).iter().peekable();
         let has_results = iter.peek().is_some();
 
@@ -221,8 +221,8 @@ impl<'a> DisplayTerminator<'a> {
     }
 }
 
-impl Display for DisplayTerminator<'_> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl fmt::Display for DisplayTerminator<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let terminator = self.func.block(self.block).terminator();
 
         write!(f, "{}", terminator.name())?;

@@ -4,7 +4,7 @@ use crate::{
     target::Target,
 };
 use index_vec::IndexVec;
-use std::{collections::HashMap, fmt::Display, rc::Rc};
+use std::{collections::HashMap, fmt, rc::Rc};
 
 pub(crate) struct GlobalVariableDeclaration {
     pub(crate) name: String,
@@ -76,8 +76,8 @@ impl<'a> ModuleBuilder<'a> {
 
 pub(crate) struct DisplayModule<'a>(&'a Module);
 
-impl Display for DisplayModule<'_> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl fmt::Display for DisplayModule<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         for idx in self.0.decls.global_vars.indices() {
             write!(f, "{}", self.0.display_global_var(idx))?;
         }

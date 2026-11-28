@@ -1,4 +1,4 @@
-use std::fmt::{Debug, Display};
+use std::fmt;
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct Ty(u8);
@@ -19,8 +19,8 @@ impl Ty {
     }
 }
 
-impl Debug for Ty {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl fmt::Debug for Ty {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match *self {
             Self::I8 => write!(f, "i8"),
             Self::I16 => write!(f, "i16"),
@@ -32,8 +32,8 @@ impl Debug for Ty {
     }
 }
 
-impl Display for Ty {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        Debug::fmt(&self, f)
+impl fmt::Display for Ty {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Debug::fmt(&self, f)
     }
 }

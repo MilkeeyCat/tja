@@ -4,7 +4,10 @@ use crate::{
 };
 use derive_more::Display;
 use index_vec::IndexVec;
-use std::collections::{BTreeMap, HashMap, HashSet, hash_map::Entry};
+use std::{
+    collections::{BTreeMap, HashMap, HashSet, hash_map::Entry},
+    fmt,
+};
 use tja_macros::define_index_type;
 
 pub(crate) struct Program {
@@ -84,8 +87,8 @@ impl<'a> DisplayType<'a> {
     }
 }
 
-impl std::fmt::Display for DisplayType<'_> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl fmt::Display for DisplayType<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self.ctx.types[self.ty] {
             Type::Builtin(ty) => write!(f, "{}", ty),
             Type::External(name) => write!(f, "{}", name),

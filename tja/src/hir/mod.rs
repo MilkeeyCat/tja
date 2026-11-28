@@ -17,7 +17,7 @@ pub use ty::{Ty, TyIdx, TyStorage};
 
 use crate::{FunctionIdx, GlobalVariableIdx};
 use module::Declarations;
-use std::{collections::BTreeMap, fmt::Display};
+use std::{collections::BTreeMap, fmt};
 
 pub enum GlobalVariable {
     Zero,
@@ -30,8 +30,8 @@ pub struct DisplayGlobalVariable<'a> {
     var: GlobalVariableIdx,
 }
 
-impl Display for DisplayGlobalVariable<'_> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl fmt::Display for DisplayGlobalVariable<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let decl = self.module.decls.global_var(self.var);
         let global = self.module.global_vars.get(&self.var);
 
@@ -94,8 +94,8 @@ pub struct DisplayValue<'a> {
     value: &'a Value,
 }
 
-impl Display for DisplayValue<'_> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl fmt::Display for DisplayValue<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.value {
             Value::Param { idx, .. } => write!(f, "p{}", idx),
             Value::Instruction {

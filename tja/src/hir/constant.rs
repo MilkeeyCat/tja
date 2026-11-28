@@ -3,7 +3,7 @@ use crate::{
     hir::{Declarations, Ty, TyIdx, TyStorage},
 };
 use derive_more::From;
-use std::fmt::Display;
+use std::fmt;
 
 #[derive(From)]
 pub enum Constant {
@@ -267,8 +267,8 @@ pub struct DisplayConstant<'a> {
     const_: &'a Constant,
 }
 
-impl Display for DisplayConstant<'_> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl fmt::Display for DisplayConstant<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.const_ {
             Constant::GlobalVariable(idx) => write!(f, "{}", self.decls.global_var(*idx).name),
             Constant::Function(idx) => write!(f, "{}", self.decls.function(*idx).name),

@@ -17,11 +17,9 @@ def generate_register(buf: TextIOWrapper):
     writer.dedent()
     writer.writeln("}")
 
-    writer.writeln("impl std::fmt::Display for Register {")
+    writer.writeln("impl fmt::Display for Register {")
     writer.indent()
-    writer.writeln(
-        "fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {"
-    )
+    writer.writeln("fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {")
     writer.indent()
     writer.writeln("match self {")
     writer.indent()

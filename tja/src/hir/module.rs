@@ -8,7 +8,7 @@ use crate::{
 use index_vec::IndexVec;
 use std::{
     collections::{HashMap, HashSet},
-    fmt::Display,
+    fmt,
     rc::Rc,
 };
 
@@ -179,8 +179,8 @@ pub struct DisplayModule<'a> {
     ty_storage: &'a TyStorage,
 }
 
-impl Display for DisplayModule<'_> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl fmt::Display for DisplayModule<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         for idx in self.module.decls.global_vars.indices() {
             writeln!(
                 f,

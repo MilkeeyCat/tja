@@ -1,6 +1,6 @@
 use crate::{lir, target::Abi};
 use index_vec::IndexVec;
-use std::{collections::HashMap, fmt::Display};
+use std::{collections::HashMap, fmt};
 use tja_macros::define_index_type;
 
 define_index_type! {
@@ -44,8 +44,8 @@ pub struct DisplayTy<'a> {
     ty: TyIdx,
 }
 
-impl Display for DisplayTy<'_> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl fmt::Display for DisplayTy<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.ty_storage.get(self.ty) {
             Ty::I8 => write!(f, "i8"),
             Ty::I16 => write!(f, "i16"),
