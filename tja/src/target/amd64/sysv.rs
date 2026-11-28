@@ -3,6 +3,7 @@ use crate::{
     lir::{self, ParamRanges, Ty, build},
     target::{Abi, CallingConvention},
 };
+use smallvec::SmallVec;
 
 pub(super) struct SysvAbi {
     calling_conv: CallingConv,
@@ -266,7 +267,7 @@ impl CallingConvention for CallingConv {
             .zip((0..hir_params.len()).map(|idx| &lir_params[param_ranges.get(idx)]))
         {
             let ty = hir_param.ty();
-            let mut param_values = Vec::new();
+            let mut param_values = SmallVec::new();
 
             match lir_params {
                 [

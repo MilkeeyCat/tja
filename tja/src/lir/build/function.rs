@@ -18,7 +18,11 @@ pub(crate) struct FunctionCtx<'a> {
 }
 
 impl FunctionCtx<'_> {
-    pub(crate) fn lower_value(&mut self, value: hir::Value, values: Vec<lir::Value>) {
+    pub(crate) fn lower_value<V: Into<SmallVec<[lir::Value; 1]>>>(
+        &mut self,
+        value: hir::Value,
+        values: V,
+    ) {
         assert!(self.values.insert(value, values.into()).is_none());
     }
 
@@ -68,7 +72,7 @@ impl FunctionCtx<'_> {
             hir::Instruction::Const { const_ } => {
                 let value = self.hir_func.instr_results(instr)[0];
                 let mut builder = self.lir_func_cursor.block_builder();
-                let values = const_
+                let values: SmallVec<_> = const_
                     .scalar_iter()
                     .zip(value.ty().lir_ty_iter(self.ty_storage))
                     .map(|(scalar, ty)| match scalar {

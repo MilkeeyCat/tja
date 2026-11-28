@@ -6,7 +6,7 @@ pub(crate) fn lower_intrinsic(ctx: &mut FunctionCtx, intrinsic: &Intrinsic, inst
             let value = ctx.hir_func.instr_results(instr)[0];
             let results = ctx.lir_func_cursor.block_builder().amd64().rdtsc();
 
-            ctx.lower_value(value, vec![results])
+            ctx.lower_value(value, [results])
         }
     }
 }
