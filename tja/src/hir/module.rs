@@ -128,12 +128,12 @@ impl Module {
     }
 }
 
-pub struct Builder<'a> {
+pub struct ModuleBuilder<'a> {
     module: &'a mut Module,
     ty_storage: &'a TyStorage,
 }
 
-impl<'a> Builder<'a> {
+impl<'a> ModuleBuilder<'a> {
     pub fn new(module: &'a mut Module, ty_storage: &'a TyStorage) -> Self {
         Self { module, ty_storage }
     }

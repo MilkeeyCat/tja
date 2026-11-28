@@ -1,6 +1,6 @@
 mod function;
 
-pub(crate) use function::LoweringCtx as FuncLoweringCtx;
+pub(crate) use function::FuncLoweringCtx;
 
 use crate::{
     FunctionIdx,

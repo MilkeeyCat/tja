@@ -6,19 +6,17 @@ pub(crate) mod module;
 pub(crate) mod signature;
 mod ty;
 
-pub(crate) use basic_block::Builder as BlockBuilder;
+pub(crate) use basic_block::BlockBuilder;
 use basic_block::{Block, BlockId};
-use derive_more::From;
-pub(crate) use function::Cursor as FunctionCursor;
 use function::Function;
+pub(crate) use function::FunctionCursor;
 pub(crate) use instruction::{Instruction, InstructionId, Terminator};
-pub(crate) use module::{
-    Builder as ModuleBuilder, FunctionDeclaration, GlobalVariableDeclaration, Module,
-};
+pub(crate) use module::{FunctionDeclaration, GlobalVariableDeclaration, Module, ModuleBuilder};
 pub(crate) use signature::{ParamRanges, Signature};
 pub(crate) use ty::Ty;
 
 use crate::{FunctionIdx, GlobalVariableIdx, Immediate};
+use derive_more::From;
 use std::{collections::BTreeMap, fmt::Display};
 
 #[derive(Debug, Clone, Copy)]

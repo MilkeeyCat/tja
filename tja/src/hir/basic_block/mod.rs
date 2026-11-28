@@ -60,7 +60,7 @@ pub trait InstructionInserter: InternalInstructionInserter {}
 
 impl<I: InternalInstructionInserter> InstructionInserter for I {}
 
-pub struct Builder<'a, I: InstructionInserter> {
+pub struct BlockBuilder<'a, I: InstructionInserter> {
     pub(crate) inserter: I,
     target: Option<&'a dyn Target>,
     pub(crate) func: &'a mut Function,
@@ -68,7 +68,7 @@ pub struct Builder<'a, I: InstructionInserter> {
     pub(crate) ty_storage: &'a mut TyStorage,
 }
 
-impl<'a, I: InstructionInserter> Builder<'a, I> {
+impl<'a, I: InstructionInserter> BlockBuilder<'a, I> {
     pub(super) fn new(
         inserter: I,
         target: Option<&'a dyn Target>,

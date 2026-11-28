@@ -8,14 +8,14 @@ mod module;
 mod ty;
 
 use basic_block::Block;
-pub use basic_block::{BlockId, Builder as BlockBuilder, InstructionInserter};
+pub use basic_block::{BlockBuilder, BlockId, InstructionInserter};
 pub use constant::Constant;
 use function::Function;
-pub use function::{Cursor as FunctionCursor, Signature};
+pub use function::{FunctionCursor, Signature};
 pub(crate) use instruction::{Instruction, InstructionId, Terminator};
 pub(crate) use lower::{FuncLoweringCtx, lower};
-pub use module::{Builder as ModuleBuilder, Module};
-pub use ty::{Storage as TyStorage, Ty, TyIdx};
+pub use module::{Module, ModuleBuilder};
+pub use ty::{Ty, TyIdx, TyStorage};
 
 use crate::{FunctionIdx, GlobalVariableIdx};
 use module::Declarations;

@@ -171,7 +171,7 @@ impl Function {
     }
 }
 
-pub struct Cursor<'a> {
+pub struct FunctionCursor<'a> {
     target: Option<&'a dyn Target>,
     func: &'a mut Function,
     decls: &'a Declarations,
@@ -179,7 +179,7 @@ pub struct Cursor<'a> {
     current_block: Option<BlockId>,
 }
 
-impl<'a> Cursor<'a> {
+impl<'a> FunctionCursor<'a> {
     pub fn new(module: &'a mut Module, func: FunctionIdx, ty_storage: &'a mut TyStorage) -> Self {
         Self {
             target: module.target.as_deref(),

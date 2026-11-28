@@ -8,20 +8,20 @@ define_index_type! {
 }
 
 impl TyIdx {
-    pub fn display<'a>(&self, ty_storage: &'a Storage) -> DisplayTy<'a> {
+    pub fn display<'a>(&self, ty_storage: &'a TyStorage) -> DisplayTy<'a> {
         DisplayTy {
             ty_storage,
             ty: *self,
         }
     }
 
-    pub(crate) fn lir_ty_iter<'a>(&self, ty_storage: &'a Storage) -> LirTyIter<'a> {
+    pub(crate) fn lir_ty_iter<'a>(&self, ty_storage: &'a TyStorage) -> LirTyIter<'a> {
         LirTyIter::new(*self, ty_storage)
     }
 
     pub(crate) fn offset_iter<'a>(
         &self,
-        ty_storage: &'a Storage,
+        ty_storage: &'a TyStorage,
         abi: &'a dyn Abi,
     ) -> OffsetIter<'a> {
         OffsetIter::new(*self, ty_storage, abi)
@@ -40,7 +40,7 @@ pub enum Ty {
 }
 
 pub struct DisplayTy<'a> {
-    ty_storage: &'a Storage,
+    ty_storage: &'a TyStorage,
     ty: TyIdx,
 }
 
@@ -76,7 +76,7 @@ impl Display for DisplayTy<'_> {
     }
 }
 
-pub struct Storage {
+pub struct TyStorage {
     types: IndexVec<TyIdx, Ty>,
     types_map: HashMap<Ty, TyIdx>,
 
@@ -87,7 +87,7 @@ pub struct Storage {
     pub ptr_ty: TyIdx,
 }
 
-impl Storage {
+impl TyStorage {
     pub fn new() -> Self {
         let simple_tys = [Ty::I8, Ty::I16, Ty::I32, Ty::I64, Ty::Ptr];
         let types = IndexVec::from_iter(simple_tys.clone());
@@ -134,12 +134,12 @@ enum LirTyIterNode<'a> {
 }
 
 pub(crate) struct LirTyIter<'a> {
-    ty_storage: &'a Storage,
+    ty_storage: &'a TyStorage,
     stack: Vec<LirTyIterNode<'a>>,
 }
 
 impl<'a> LirTyIter<'a> {
-    fn new(ty: TyIdx, ty_storage: &'a Storage) -> Self {
+    fn new(ty: TyIdx, ty_storage: &'a TyStorage) -> Self {
         let mut iter = Self {
             ty_storage,
             stack: Vec::new(),
@@ -223,13 +223,13 @@ enum OffsetIterNode<'a> {
 }
 
 pub(crate) struct OffsetIter<'a> {
-    ty_storage: &'a Storage,
+    ty_storage: &'a TyStorage,
     abi: &'a dyn Abi,
     stack: Vec<OffsetIterNode<'a>>,
 }
 
 impl<'a> OffsetIter<'a> {
-    fn new(ty: TyIdx, ty_storage: &'a Storage, abi: &'a dyn Abi) -> Self {
+    fn new(ty: TyIdx, ty_storage: &'a TyStorage, abi: &'a dyn Abi) -> Self {
         let mut iter = Self {
             ty_storage,
             abi,

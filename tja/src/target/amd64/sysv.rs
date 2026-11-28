@@ -1,14 +1,14 @@
 use crate::{
     hir::{self, FuncLoweringCtx, TyStorage},
     lir::{self, ParamRanges, Ty},
-    target,
+    target::{Abi, CallingConvention},
 };
 
-pub(super) struct Abi {
+pub(super) struct SysvAbi {
     calling_conv: CallingConv,
 }
 
-impl Abi {
+impl SysvAbi {
     pub(super) fn new() -> Self {
         Self {
             calling_conv: CallingConv,
@@ -16,7 +16,7 @@ impl Abi {
     }
 }
 
-impl target::Abi for Abi {
+impl Abi for SysvAbi {
     fn field_offset(&self, ty_storage: &TyStorage, fields: &[hir::TyIdx], idx: usize) -> usize {
         fields[0..idx]
             .iter()
@@ -70,7 +70,7 @@ impl target::Abi for Abi {
         }
     }
 
-    fn calling_conv(&self) -> &dyn target::CallingConvention {
+    fn calling_conv(&self) -> &dyn CallingConvention {
         &self.calling_conv
     }
 }
@@ -109,7 +109,7 @@ impl CallingConv {
         eightbytes: &mut [ValueClass],
         ty: hir::TyIdx,
         ty_storage: &TyStorage,
-        abi: &dyn target::Abi,
+        abi: &dyn Abi,
         offset: usize,
     ) {
         match ty_storage.get(ty) {
@@ -143,7 +143,7 @@ impl CallingConv {
         }
     }
 
-    fn ty_class(ty: hir::TyIdx, ty_storage: &TyStorage, abi: &dyn target::Abi) -> Vec<ValueClass> {
+    fn ty_class(ty: hir::TyIdx, ty_storage: &TyStorage, abi: &dyn Abi) -> Vec<ValueClass> {
         let size = abi.hir_ty_size(ty_storage, ty);
 
         if size > 64 {
@@ -187,10 +187,10 @@ impl CallingConv {
     }
 }
 
-impl target::CallingConvention for CallingConv {
+impl CallingConvention for CallingConv {
     fn lower_signature(
         &self,
-        abi: &dyn target::Abi,
+        abi: &dyn Abi,
         ty_storage: &TyStorage,
         sig: &hir::Signature,
     ) -> (lir::Signature, ParamRanges) {

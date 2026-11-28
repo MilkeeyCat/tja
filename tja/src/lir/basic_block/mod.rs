@@ -54,14 +54,14 @@ pub(crate) trait InstructionInserter {
     fn insert_terminator(&mut self, func: &mut Function, terminator: Terminator);
 }
 
-pub(crate) struct Builder<'a, I: InstructionInserter> {
+pub(crate) struct BlockBuilder<'a, I: InstructionInserter> {
     pub(crate) inserter: I,
     target: Option<&'a dyn Target>,
     pub(crate) func: &'a mut Function,
     decls: &'a Declarations,
 }
 
-impl<'a, I: InstructionInserter> Builder<'a, I> {
+impl<'a, I: InstructionInserter> BlockBuilder<'a, I> {
     pub(super) fn new(
         inserter: I,
         target: Option<&'a dyn Target>,

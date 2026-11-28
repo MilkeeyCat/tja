@@ -10,4 +10,4 @@ pub use backend::Backend;
 pub(crate) use intrinsic::Intrinsic;
 use operands::{EffectiveAddress, Immediate, Memory};
 use register::Register;
-use sysv::Abi as SysvAbi;
+use sysv::SysvAbi;
