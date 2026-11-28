@@ -38,18 +38,18 @@ impl Terminator {
     }
 }
 
-pub(crate) struct InstrsIter<'a> {
+pub(crate) struct InstructionsIter<'a> {
     func: &'a Function,
     next: Option<InstructionId>,
 }
 
-impl<'a> InstrsIter<'a> {
+impl<'a> InstructionsIter<'a> {
     pub(super) fn new(func: &'a Function, start: Option<InstructionId>) -> Self {
         Self { func, next: start }
     }
 }
 
-impl Iterator for InstrsIter<'_> {
+impl Iterator for InstructionsIter<'_> {
     type Item = InstructionId;
 
     fn next(&mut self) -> Option<Self::Item> {
@@ -61,7 +61,7 @@ impl Iterator for InstrsIter<'_> {
     }
 }
 
-pub(crate) struct DisplayInstr<'a> {
+pub(crate) struct DisplayInstruction<'a> {
     decls: &'a Declarations,
     func: &'a Function,
     ty_storage: &'a TyStorage,
@@ -69,7 +69,7 @@ pub(crate) struct DisplayInstr<'a> {
     instr: InstructionId,
 }
 
-impl<'a> DisplayInstr<'a> {
+impl<'a> DisplayInstruction<'a> {
     pub(super) fn new(
         decls: &'a Declarations,
         func: &'a Function,
@@ -87,7 +87,7 @@ impl<'a> DisplayInstr<'a> {
     }
 }
 
-impl Display for DisplayInstr<'_> {
+impl Display for DisplayInstruction<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut iter = self.func.instr_results(self.instr).iter().peekable();
 

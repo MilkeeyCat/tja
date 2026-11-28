@@ -246,18 +246,18 @@ fn is_valid_cast(from: Ty, to: Ty, is_trunc: bool) -> bool {
     }
 }
 
-pub(crate) struct AppendInstrInserter<'a> {
+pub(crate) struct AppendInstructionInserter<'a> {
     decls: &'a Declarations,
     block: BlockId,
 }
 
-impl<'a> AppendInstrInserter<'a> {
+impl<'a> AppendInstructionInserter<'a> {
     pub(super) fn new(decls: &'a Declarations, block: BlockId) -> Self {
         Self { decls, block }
     }
 }
 
-impl InstructionInserter for AppendInstrInserter<'_> {
+impl InstructionInserter for AppendInstructionInserter<'_> {
     fn insert_instr(
         &mut self,
         func: &mut Function,
@@ -289,7 +289,7 @@ impl InstructionInserter for AppendInstrInserter<'_> {
                 results
                     .into_iter()
                     .enumerate()
-                    .map(|(idx, ty)| Value::Instr {
+                    .map(|(idx, ty)| Value::Instruction {
                         ty,
                         instr,
                         result_idx: idx,

@@ -2,8 +2,8 @@ use crate::{
     FunctionIdx,
     lir::{
         Block, BlockBuilder, BlockId, Instruction, InstructionId, Module, Ty, Value,
-        basic_block::{AppendInstrInserter, BlocksIter},
-        instruction::{DisplayInstr, DisplayTerminator, InstrsIter},
+        basic_block::{AppendInstructionInserter, BlocksIter},
+        instruction::{DisplayInstruction, DisplayTerminator, InstructionsIter},
         module::Declarations,
         signature,
     },
@@ -121,8 +121,8 @@ impl Function {
         BlocksIter::new(self, self.first_block)
     }
 
-    pub(super) fn instrs_iter<'a>(&'a self, block: BlockId) -> InstrsIter<'a> {
-        InstrsIter::new(self, self.blocks[block].block.first_instr)
+    pub(super) fn instrs_iter<'a>(&'a self, block: BlockId) -> InstructionsIter<'a> {
+        InstructionsIter::new(self, self.blocks[block].block.first_instr)
     }
 
     pub(crate) fn entry_block(&self) -> Option<BlockId> {
@@ -146,8 +146,8 @@ impl Function {
         instr: InstructionId,
         decls: &'a Declarations,
         instr_to_idx: &'a BTreeMap<InstructionId, usize>,
-    ) -> DisplayInstr<'a> {
-        DisplayInstr::new(decls, self, instr_to_idx, instr)
+    ) -> DisplayInstruction<'a> {
+        DisplayInstruction::new(decls, self, instr_to_idx, instr)
     }
 
     pub(super) fn display_terminator<'a>(
@@ -201,9 +201,11 @@ impl<'a> FunctionCursor<'a> {
         self.current_block = Some(block);
     }
 
-    pub(crate) fn block_builder<'s>(&'s mut self) -> BlockBuilder<'s, AppendInstrInserter<'s>> {
+    pub(crate) fn block_builder<'s>(
+        &'s mut self,
+    ) -> BlockBuilder<'s, AppendInstructionInserter<'s>> {
         BlockBuilder::new(
-            AppendInstrInserter::new(
+            AppendInstructionInserter::new(
                 self.decls,
                 self.current_block
                     .expect("basic block must be selected, consider calling `select_block` first"),

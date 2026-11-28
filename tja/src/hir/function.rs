@@ -3,8 +3,8 @@ use crate::{
     hir::{
         Block, BlockBuilder, BlockId, Instruction, InstructionId, Module, Terminator, TyIdx,
         TyStorage, Value,
-        basic_block::{AppendInstrInserter, BlocksIter},
-        instruction::{DisplayInstr, DisplayTerminator, InstrsIter},
+        basic_block::{AppendInstructionInserter, BlocksIter},
+        instruction::{DisplayInstruction, DisplayTerminator, InstructionsIter},
         module::Declarations,
     },
     target::Target,
@@ -132,8 +132,8 @@ impl Function {
         BlocksIter::new(self, self.first_block)
     }
 
-    pub(crate) fn instrs_iter<'a>(&'a self, block: BlockId) -> InstrsIter<'a> {
-        InstrsIter::new(self, self.blocks[block].block.first_instr)
+    pub(crate) fn instrs_iter<'a>(&'a self, block: BlockId) -> InstructionsIter<'a> {
+        InstructionsIter::new(self, self.blocks[block].block.first_instr)
     }
 
     pub(super) fn block(&self, block: BlockId) -> &Block {
@@ -158,8 +158,8 @@ impl Function {
         decls: &'a Declarations,
         ty_storage: &'a TyStorage,
         instr_to_idx: &'a BTreeMap<InstructionId, usize>,
-    ) -> DisplayInstr<'a> {
-        DisplayInstr::new(decls, self, ty_storage, instr_to_idx, instr)
+    ) -> DisplayInstruction<'a> {
+        DisplayInstruction::new(decls, self, ty_storage, instr_to_idx, instr)
     }
 
     pub(super) fn display_terminator<'a>(
@@ -214,9 +214,9 @@ impl<'a> FunctionCursor<'a> {
         self.current_block = Some(block);
     }
 
-    pub fn block_builder<'s>(&'s mut self) -> BlockBuilder<'s, AppendInstrInserter<'s>> {
+    pub fn block_builder<'s>(&'s mut self) -> BlockBuilder<'s, AppendInstructionInserter<'s>> {
         BlockBuilder::new(
-            AppendInstrInserter::new(
+            AppendInstructionInserter::new(
                 self.decls,
                 self.current_block
                     .expect("basic block must be selected, consider calling `select_block` first"),

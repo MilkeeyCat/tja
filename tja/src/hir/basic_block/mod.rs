@@ -125,18 +125,18 @@ impl<'a, I: InstructionInserter> BlockBuilder<'a, I> {
     }
 }
 
-pub struct AppendInstrInserter<'a> {
+pub struct AppendInstructionInserter<'a> {
     decls: &'a Declarations,
     block: BlockId,
 }
 
-impl<'a> AppendInstrInserter<'a> {
+impl<'a> AppendInstructionInserter<'a> {
     pub(super) fn new(decls: &'a Declarations, block: BlockId) -> Self {
         Self { decls, block }
     }
 }
 
-impl InternalInstructionInserter for AppendInstrInserter<'_> {
+impl InternalInstructionInserter for AppendInstructionInserter<'_> {
     fn insert_instr(
         &mut self,
         func: &mut Function,
@@ -158,7 +158,7 @@ impl InternalInstructionInserter for AppendInstrInserter<'_> {
                 results
                     .into_iter()
                     .enumerate()
-                    .map(|(idx, ty)| Value::Instr {
+                    .map(|(idx, ty)| Value::Instruction {
                         ty,
                         instr,
                         result_idx: idx,

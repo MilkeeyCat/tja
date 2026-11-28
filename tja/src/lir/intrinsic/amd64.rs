@@ -1,10 +1,10 @@
 use crate::{
-    lir::{Ty, instruction::DisplayInstr, intrinsic::IntrinsicExt},
+    lir::{Ty, instruction::DisplayInstruction, intrinsic::IntrinsicExt},
     target::amd64::Intrinsic,
 };
 
 impl IntrinsicExt for Intrinsic {
-    fn fmt(&self, _ctx: &DisplayInstr, _f: &mut std::fmt::Formatter<'_>) {
+    fn fmt(&self, _ctx: &DisplayInstruction, _f: &mut std::fmt::Formatter<'_>) {
         match self {
             Self::Rdtsc => (),
         }

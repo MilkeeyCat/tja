@@ -13,5 +13,5 @@ use register::VregIdx;
 pub(crate) use register::{PhysicalRegister, Register};
 
 pub(crate) trait Isa {
-    type Instr: Instruction;
+    type Instruction: Instruction;
 }

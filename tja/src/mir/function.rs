@@ -15,7 +15,7 @@ struct BlockNode {
 }
 
 pub(super) struct Function<I: Isa> {
-    instrs: SlotMap<InstructionId, InstructionNode<I::Instr>>,
+    instrs: SlotMap<InstructionId, InstructionNode<I::Instruction>>,
     blocks: SlotMap<BlockId, BlockNode>,
     first_block: Option<BlockId>,
     last_block: Option<BlockId>,
@@ -30,7 +30,7 @@ impl<I: Isa> Function<I> {
         })
     }
 
-    fn create_instr<Instr: Into<I::Instr>>(&mut self, instr: Instr) -> InstructionId {
+    fn create_instr<Instr: Into<I::Instruction>>(&mut self, instr: Instr) -> InstructionId {
         self.instrs.insert(InstructionNode {
             instr: instr.into(),
             prev: None,
@@ -145,7 +145,7 @@ impl<I: Isa> Function<I> {
 enum CursorPosition {
     Nowhere,
     Block(BlockId),
-    Instr(InstructionId),
+    Instruction(InstructionId),
 }
 
 struct Cursor<'a, I: Isa> {
@@ -166,14 +166,14 @@ impl<'a, I: Isa> Cursor<'a, I> {
         match self.pos {
             CursorPosition::Nowhere => None,
             CursorPosition::Block(block) => Some(block),
-            CursorPosition::Instr(instr) => self.func.instr_block(instr),
+            CursorPosition::Instruction(instr) => self.func.instr_block(instr),
         }
     }
 
     fn current_instr(&self) -> Option<InstructionId> {
         match self.pos {
             CursorPosition::Nowhere | CursorPosition::Block(_) => None,
-            CursorPosition::Instr(instr) => Some(instr),
+            CursorPosition::Instruction(instr) => Some(instr),
         }
     }
 
@@ -186,7 +186,7 @@ impl<'a, I: Isa> Cursor<'a, I> {
         }
     }
 
-    fn insert_instr<Instr: Into<I::Instr>>(&mut self, instr: Instr) {
+    fn insert_instr<Instr: Into<I::Instruction>>(&mut self, instr: Instr) {
         let instr = self.func.create_instr(instr);
 
         match self.current_instr() {
@@ -215,7 +215,7 @@ impl<'a, I: Isa> Cursor<'a, I> {
         };
 
         if let Some(instr) = prev {
-            self.pos = CursorPosition::Instr(instr);
+            self.pos = CursorPosition::Instruction(instr);
         }
 
         prev
@@ -241,7 +241,7 @@ impl<'a, I: Isa> Cursor<'a, I> {
         };
 
         if let Some(instr) = next {
-            self.pos = CursorPosition::Instr(instr);
+            self.pos = CursorPosition::Instruction(instr);
         }
 
         next

@@ -66,7 +66,7 @@ pub enum Value {
         block: BlockId,
         idx: usize,
     },
-    Instr {
+    Instruction {
         ty: TyIdx,
         instr: InstructionId,
         result_idx: usize,
@@ -77,7 +77,7 @@ impl Value {
     pub fn ty(&self) -> TyIdx {
         match self {
             Self::Param { ty, .. } => *ty,
-            Self::Instr { ty, .. } => *ty,
+            Self::Instruction { ty, .. } => *ty,
         }
     }
 
@@ -98,7 +98,7 @@ impl Display for DisplayValue<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self.value {
             Value::Param { idx, .. } => write!(f, "p{}", idx),
-            Value::Instr {
+            Value::Instruction {
                 instr, result_idx, ..
             } => write!(f, "v{}_{}", self.instr_to_idx[instr], result_idx),
         }
