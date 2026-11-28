@@ -1,8 +1,8 @@
 use crate::{
     FunctionIdx,
-    hir::{self, Function, TyStorage, constant::ScalarConst, intrinsic::IntrinsicExt},
-    lir::{self, FunctionCursor, ParamRanges},
-    target::Abi,
+    hir::{self, Function, InstructionId, TyStorage, constant::ScalarConst},
+    lir::{self, FunctionCursor, ParamRanges, build::intrinsic},
+    target::{Abi, intrinsic::AnyIntrinsic},
 };
 use smallvec::SmallVec;
 use std::collections::HashMap;
@@ -84,7 +84,15 @@ impl FunctionCtx<'_> {
 
                 self.lower_value(value, values);
             }
-            hir::Instruction::Intrinsic(intrinsic) => intrinsic.lower(self, instr),
+            hir::Instruction::Intrinsic(intrinsic) => self.lower_intrinsic(intrinsic, instr),
+        }
+    }
+
+    fn lower_intrinsic(&mut self, intrinsic: &AnyIntrinsic, instr: InstructionId) {
+        match intrinsic {
+            AnyIntrinsic::Amd64(intrinsic) => {
+                intrinsic::amd64::lower_intrinsic(self, intrinsic, instr)
+            }
         }
     }
 

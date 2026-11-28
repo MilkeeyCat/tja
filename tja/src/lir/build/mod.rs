@@ -1,4 +1,5 @@
 mod function;
+mod intrinsic;
 
 pub(crate) use function::FunctionCtx;
 
