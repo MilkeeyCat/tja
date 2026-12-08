@@ -58,22 +58,6 @@ impl Module {
     }
 }
 
-pub(crate) struct ModuleBuilder<'a>(pub(crate) &'a mut Module);
-
-impl<'a> ModuleBuilder<'a> {
-    pub(crate) fn new(module: &'a mut Module) -> Self {
-        Self(module)
-    }
-
-    pub(crate) fn define_global_var(&mut self, idx: GlobalVariableIdx, var: GlobalVariable) {
-        self.0.global_vars.insert(idx, var);
-    }
-
-    pub(crate) fn define_function(&mut self, func: FunctionIdx) {
-        self.0.funcs.insert(func, Function::new(func));
-    }
-}
-
 pub(crate) struct DisplayModule<'a>(&'a Module);
 
 impl fmt::Display for DisplayModule<'_> {

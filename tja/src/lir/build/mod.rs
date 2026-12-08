@@ -4,12 +4,28 @@ mod intrinsic;
 pub(crate) use function::FunctionCtx;
 
 use crate::{
-    FunctionIdx,
+    FunctionIdx, GlobalVariableIdx,
     hir::{self, TyStorage, constant::ScalarConst},
-    lir::{self, FunctionCursor, ModuleBuilder, ParamRanges},
+    lir::{self, FunctionCursor, ParamRanges},
     target::{Abi, Target},
 };
 use std::{collections::HashMap, rc::Rc};
+
+impl lir::Module {
+    fn define_global_var(&mut self, idx: GlobalVariableIdx, var: lir::GlobalVariable) {
+        assert!(
+            self.global_vars.insert(idx, var).is_none(),
+            "global variable is already defined"
+        );
+    }
+
+    fn define_function(&mut self, func: FunctionIdx) {
+        assert!(
+            self.funcs.insert(func, lir::Function::new(func)).is_none(),
+            "function is already defined"
+        );
+    }
+}
 
 pub(crate) fn module(
     hir_module: hir::Module,
@@ -18,18 +34,17 @@ pub(crate) fn module(
 ) -> lir::Module {
     let (decls, param_ranges) = lower_decls(&hir_module.decls, ty_storage, target.abi());
     let mut lir_module = lir::Module::new(decls, hir_module.target.clone());
-    let mut builder = ModuleBuilder::new(&mut lir_module);
 
-    lower_global_vars(&hir_module, &mut builder, ty_storage, target.abi());
+    lower_global_vars(&hir_module, &mut lir_module, ty_storage, target.abi());
 
     for (&idx, func) in &hir_module.funcs {
-        builder.define_function(idx);
+        lir_module.define_function(idx);
         function::build(
             func,
             ty_storage,
             &param_ranges,
             target.abi(),
-            FunctionCursor::new(builder.0, idx),
+            FunctionCursor::new(&mut lir_module, idx),
         );
     }
 
@@ -73,13 +88,13 @@ fn lower_decls(
 }
 
 fn lower_global_vars(
-    module: &hir::Module,
-    builder: &mut ModuleBuilder,
+    hir_module: &hir::Module,
+    lir_module: &mut lir::Module,
     ty_storage: &TyStorage,
     abi: &dyn Abi,
 ) {
-    for (&idx, var) in &module.global_vars {
-        let ty = module.decls.global_vars[idx].ty;
+    for (&idx, var) in &hir_module.global_vars {
+        let ty = hir_module.decls.global_vars[idx].ty;
         let var = match var {
             hir::GlobalVariable::Zero => {
                 let ty_size = abi.hir_ty_size(ty_storage, ty);
@@ -108,6 +123,6 @@ fn lower_global_vars(
             }
         };
 
-        builder.define_global_var(idx, var);
+        lir_module.define_global_var(idx, var);
     }
 }

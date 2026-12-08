@@ -13,7 +13,7 @@ pub(crate) use build::module as build;
 use function::Function;
 pub(crate) use function::FunctionCursor;
 pub(crate) use instruction::{Instruction, InstructionId, Terminator};
-pub(crate) use module::{FunctionDeclaration, GlobalVariableDeclaration, Module, ModuleBuilder};
+pub(crate) use module::{FunctionDeclaration, GlobalVariableDeclaration, Module};
 pub(crate) use signature::{ParamRanges, Signature};
 pub(crate) use ty::Ty;
 
