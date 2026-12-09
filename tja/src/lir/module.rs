@@ -63,7 +63,7 @@ pub(crate) struct DisplayModule<'a>(&'a Module);
 impl fmt::Display for DisplayModule<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         for idx in self.0.decls.global_vars.indices() {
-            write!(f, "{}", self.0.display_global_var(idx))?;
+            writeln!(f, "{}", self.0.display_global_var(idx))?;
         }
 
         if !self.0.decls.global_vars.is_empty() {

@@ -120,7 +120,7 @@ impl fmt::Display for DisplayGlobalVariable<'_> {
                         writeln!(f, ",")?;
                     }
 
-                    writeln!(f, "}}")?;
+                    write!(f, "}}")?;
                 }
             };
         }
