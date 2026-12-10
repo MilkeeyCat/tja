@@ -62,29 +62,11 @@ impl Iterator for InstructionsIter<'_> {
 }
 
 pub(crate) struct DisplayInstruction<'a> {
-    decls: &'a Declarations,
-    func: &'a Function,
-    ty_storage: &'a TyStorage,
-    instr_to_idx: &'a BTreeMap<InstructionId, usize>,
-    instr: InstructionId,
-}
-
-impl<'a> DisplayInstruction<'a> {
-    pub(super) fn new(
-        decls: &'a Declarations,
-        func: &'a Function,
-        ty_storage: &'a TyStorage,
-        instr_to_idx: &'a BTreeMap<InstructionId, usize>,
-        instr: InstructionId,
-    ) -> Self {
-        Self {
-            decls,
-            func,
-            ty_storage,
-            instr,
-            instr_to_idx,
-        }
-    }
+    pub(super) decls: &'a Declarations,
+    pub(super) func: &'a Function,
+    pub(super) ty_storage: &'a TyStorage,
+    pub(super) instr_to_idx: &'a BTreeMap<InstructionId, usize>,
+    pub(super) instr: InstructionId,
 }
 
 impl fmt::Display for DisplayInstruction<'_> {
@@ -122,23 +104,9 @@ impl fmt::Display for DisplayInstruction<'_> {
 }
 
 pub(super) struct DisplayTerminator<'a> {
-    func: &'a Function,
-    instr_to_idx: &'a BTreeMap<InstructionId, usize>,
-    block: BlockId,
-}
-
-impl<'a> DisplayTerminator<'a> {
-    pub(super) fn new(
-        func: &'a Function,
-        instr_to_idx: &'a BTreeMap<InstructionId, usize>,
-        block: BlockId,
-    ) -> Self {
-        Self {
-            func,
-            instr_to_idx,
-            block,
-        }
-    }
+    pub(super) func: &'a Function,
+    pub(super) instr_to_idx: &'a BTreeMap<InstructionId, usize>,
+    pub(super) block: BlockId,
 }
 
 impl fmt::Display for DisplayTerminator<'_> {

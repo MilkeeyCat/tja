@@ -159,7 +159,13 @@ impl Function {
         ty_storage: &'a TyStorage,
         instr_to_idx: &'a BTreeMap<InstructionId, usize>,
     ) -> DisplayInstruction<'a> {
-        DisplayInstruction::new(decls, self, ty_storage, instr_to_idx, instr)
+        DisplayInstruction {
+            decls,
+            func: self,
+            ty_storage,
+            instr_to_idx,
+            instr,
+        }
     }
 
     pub(super) fn display_terminator<'a>(
@@ -167,7 +173,11 @@ impl Function {
         block: BlockId,
         instr_to_idx: &'a BTreeMap<InstructionId, usize>,
     ) -> DisplayTerminator<'a> {
-        DisplayTerminator::new(self, instr_to_idx, block)
+        DisplayTerminator {
+            func: self,
+            instr_to_idx,
+            block,
+        }
     }
 }
 
@@ -230,19 +240,9 @@ impl<'a> FunctionCursor<'a> {
 }
 
 pub struct DisplayFunction<'a> {
-    module: &'a Module,
-    ty_storage: &'a TyStorage,
-    func: FunctionIdx,
-}
-
-impl<'a> DisplayFunction<'a> {
-    pub(super) fn new(module: &'a Module, ty_storage: &'a TyStorage, func: FunctionIdx) -> Self {
-        Self {
-            module,
-            ty_storage,
-            func,
-        }
-    }
+    pub(super) module: &'a Module,
+    pub(super) ty_storage: &'a TyStorage,
+    pub(super) func: FunctionIdx,
 }
 
 impl fmt::Display for DisplayFunction<'_> {

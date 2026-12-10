@@ -112,7 +112,11 @@ impl Module {
         ty_storage: &'a TyStorage,
         func: FunctionIdx,
     ) -> DisplayFunction<'a> {
-        DisplayFunction::new(self, ty_storage, func)
+        DisplayFunction {
+            module: self,
+            ty_storage,
+            func,
+        }
     }
 
     pub fn display_global_var<'a>(
