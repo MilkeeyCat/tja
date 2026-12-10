@@ -47,7 +47,7 @@ impl Module {
     }
 
     pub(crate) fn display_function<'a>(&'a self, func: FunctionIdx) -> DisplayFunction<'a> {
-        DisplayFunction::new(self, func)
+        DisplayFunction { module: self, func }
     }
 
     pub(crate) fn display_global_var<'a>(
