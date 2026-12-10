@@ -1,7 +1,7 @@
 mod function;
 mod intrinsic;
 
-pub(crate) use function::FunctionCtx;
+use function::FunctionCtx;
 
 use crate::{
     FunctionIdx, GlobalVariableIdx,

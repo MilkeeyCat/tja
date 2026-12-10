@@ -1,14 +1,14 @@
-use crate::lir::Ty;
+use crate::{lir::Ty, target::Register};
 use derive_more::Display;
 
 #[derive(Debug, Clone, PartialEq, Display)]
 pub(crate) enum ValueKind {
-    #[display("normal")]
-    Normal,
-    #[display("sarg({})", _0)]
-    StructArgument(usize),
-    #[display("sret")]
-    StructReturn,
+    #[display("reg")]
+    Register { reg: Register, offset: usize },
+    #[display("stack({} @ {})", size, offset)]
+    Stack { offset: usize, size: usize },
+    #[display("iret")]
+    IndirectReturn(Register),
 }
 
 #[derive(Debug, Clone)]

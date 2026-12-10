@@ -4,8 +4,11 @@ pub(crate) mod intrinsic;
 use crate::{
     Architecture,
     hir::{self, TyStorage},
-    lir::{self, ParamRanges, build},
+    lir::{self, ParamRanges},
 };
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Register(u8);
 
 pub(crate) trait InternalTarget {
     fn abi(&self) -> &dyn Abi;
@@ -35,18 +38,4 @@ pub(crate) trait CallingConvention {
         ty_storage: &TyStorage,
         sig: &hir::Signature,
     ) -> (lir::Signature, ParamRanges);
-
-    fn lower_entry_block_params(
-        &self,
-        ctx: &mut build::FunctionCtx<'_>,
-        hir_params: &[hir::Value],
-        lir_params: &[(lir::signature::Value, lir::Value)],
-        param_ranges: &ParamRanges,
-    );
-
-    fn lower_ret(
-        &self,
-        ctx: &mut build::FunctionCtx<'_>,
-        value: Option<(hir::Value, &[lir::signature::Value])>,
-    );
 }

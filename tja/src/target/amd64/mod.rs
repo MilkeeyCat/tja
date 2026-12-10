@@ -9,5 +9,5 @@ mod sysv;
 pub use backend::Backend;
 pub(crate) use intrinsic::Intrinsic;
 use operands::{EffectiveAddress, Immediate, Memory};
-use register::Register;
+use register::{Register, RegisterSize};
 use sysv::SysvAbi;

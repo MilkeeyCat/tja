@@ -1,7 +1,10 @@
 use crate::{
     hir::{self, TyStorage},
-    lir::{self, ParamRanges, Ty, build},
-    target::{Abi, CallingConvention},
+    lir::{self, ParamRanges},
+    target::{
+        Abi, CallingConvention,
+        amd64::{Register, RegisterSize},
+    },
 };
 use smallvec::SmallVec;
 
@@ -85,13 +88,16 @@ enum ValueClass {
     Memory,
 }
 
-impl From<ValueClass> for lir::signature::Value {
-    fn from(class: ValueClass) -> Self {
-        match class {
+impl ValueClass {
+    fn to_reg_value(self, reg: Register, ty: lir::Ty, offset: usize) -> lir::signature::Value {
+        match self {
             ValueClass::NoClass => unreachable!(),
             ValueClass::Integer => lir::signature::Value {
-                ty: lir::Ty::I64,
-                kind: lir::signature::ValueKind::Normal,
+                ty,
+                kind: lir::signature::ValueKind::Register {
+                    reg: reg.into(),
+                    offset,
+                },
             },
             ValueClass::Sse | ValueClass::SseUp => {
                 unimplemented!("SSE/SSEUP classes are unsupported yet!")
@@ -186,6 +192,48 @@ impl CallingConv {
             _ => ValueClass::Sse,
         }
     }
+
+    fn eightbyte_tys(ty: hir::TyIdx, ty_storage: &TyStorage, abi: &dyn Abi) -> Vec<lir::Ty> {
+        #[derive(Default, Clone)]
+        struct Eightbyte {
+            used: u8,
+            is_ptr: bool,
+        }
+
+        let mut eightbytes: Vec<Eightbyte> =
+            vec![Eightbyte::default(); abi.hir_ty_size(ty_storage, ty).div_ceil(8)];
+
+        for (offset, ty) in ty
+            .offset_iter(ty_storage, abi)
+            .zip(ty.lir_ty_iter(ty_storage))
+        {
+            let eightbyte = &mut eightbytes[offset / 8];
+            let size: u8 = abi.lir_ty_size(ty).try_into().unwrap();
+
+            if ty == lir::Ty::PTR {
+                assert_eq!(eightbyte.used, 0);
+                assert_eq!(eightbyte.is_ptr, false);
+
+                eightbyte.is_ptr = true;
+            }
+
+            eightbyte.used += size;
+        }
+
+        eightbytes
+            .into_iter()
+            .map(|eightbyte| match eightbyte.is_ptr {
+                true => lir::Ty::PTR,
+                false => match eightbyte.used.next_power_of_two() {
+                    1 => lir::Ty::I8,
+                    2 => lir::Ty::I16,
+                    4 => lir::Ty::I32,
+                    8 => lir::Ty::I64,
+                    _ => unreachable!(),
+                },
+            })
+            .collect()
+    }
 }
 
 impl CallingConvention for CallingConv {
@@ -195,254 +243,144 @@ impl CallingConvention for CallingConv {
         ty_storage: &TyStorage,
         sig: &hir::Signature,
     ) -> (lir::Signature, ParamRanges) {
+        let mut return_regs = [Register::RAX, Register::RDX].into_iter().rev();
+        let mut param_regs = ParamRegs::new();
         let mut params = vec![];
         let returns = sig
             .return_
             .map(|ty| {
                 let classes = Self::ty_class(ty, ty_storage, abi);
 
-                if classes.contains(&ValueClass::Memory) {
+                if classes.as_slice() == [ValueClass::Memory] {
+                    let reg = param_regs.try_alloc(&[ValueClass::Integer]).unwrap()[0];
+
                     params.push(lir::signature::Value {
                         ty: lir::Ty::PTR,
-                        kind: lir::signature::ValueKind::StructReturn,
+                        kind: lir::signature::ValueKind::IndirectReturn(reg.into()),
                     });
-                }
 
-                classes
-                    .into_iter()
-                    .map(|class| {
-                        if class == ValueClass::Memory {
-                            lir::signature::Value {
-                                ty: lir::Ty::PTR,
-                                kind: lir::signature::ValueKind::Normal,
-                            }
-                        } else {
-                            class.into()
-                        }
-                    })
-                    .collect()
+                    return vec![lir::signature::Value {
+                        ty: lir::Ty::PTR,
+                        kind: lir::signature::ValueKind::IndirectReturn(Register::RAX.into()),
+                    }];
+                } else {
+                    let tys = Self::eightbyte_tys(ty, ty_storage, abi);
+
+                    assert_eq!(classes.len(), tys.len());
+
+                    classes
+                        .into_iter()
+                        .zip(tys)
+                        .enumerate()
+                        .map(|(idx, (class, ty))| match class {
+                            ValueClass::Integer => class.to_reg_value(
+                                return_regs
+                                    .next()
+                                    .unwrap()
+                                    .resize(RegisterSize::from_bytes(abi.lir_ty_size(ty))),
+                                ty,
+                                idx * 8,
+                            ),
+                            ValueClass::NoClass
+                            | ValueClass::Sse
+                            | ValueClass::SseUp
+                            | ValueClass::Memory => unreachable!(),
+                        })
+                        .collect()
+                }
             })
             .unwrap_or_default();
 
         let mut param_ranges = ParamRanges::new(sig.params.len());
-        let mut param_regs = ParamRegs::new();
+        let mut stack_offset: usize = 16; // return address  + rbp
 
         for &ty in &sig.params {
             let mut classes = Self::ty_class(ty, ty_storage, abi);
-
-            if !classes.contains(&ValueClass::Memory) && !param_regs.try_alloc(&classes) {
+            let mut regs = if !classes.contains(&ValueClass::Memory)
+                && let Some(regs) = param_regs.try_alloc(&classes)
+            {
+                regs.into_iter()
+            } else {
                 classes.clear();
                 classes.push(ValueClass::Memory);
-            }
+
+                SmallVec::new().into_iter()
+            };
 
             param_ranges.add(params.len());
-            params.extend(classes.into_iter().map(|class| {
-                if class == ValueClass::Memory {
-                    lir::signature::Value {
-                        ty: lir::Ty::PTR,
-                        kind: lir::signature::ValueKind::StructArgument(
-                            abi.hir_ty_size(ty_storage, ty),
-                        ),
-                    }
-                } else {
-                    class.into()
-                }
-            }));
+
+            if classes.as_slice() == [ValueClass::Memory] {
+                let size = abi.hir_ty_size(ty_storage, ty);
+
+                stack_offset = stack_offset.next_multiple_of(abi.alignment(ty_storage, ty));
+                params.push(lir::signature::Value {
+                    ty: lir::Ty::PTR,
+                    kind: lir::signature::ValueKind::Stack {
+                        offset: stack_offset,
+                        size,
+                    },
+                });
+                stack_offset += size;
+            } else {
+                let tys = Self::eightbyte_tys(ty, ty_storage, abi);
+
+                assert_eq!(classes.len(), tys.len());
+
+                params.extend(classes.into_iter().zip(tys).enumerate().map(
+                    |(idx, (class, ty))| {
+                        match class {
+                            ValueClass::Integer => class.to_reg_value(
+                                regs.next()
+                                    .unwrap()
+                                    .resize(RegisterSize::from_bytes(abi.lir_ty_size(ty))),
+                                ty,
+                                idx * 8,
+                            ),
+                            ValueClass::NoClass
+                            | ValueClass::Sse
+                            | ValueClass::SseUp
+                            | ValueClass::Memory => unreachable!(),
+                        }
+                    },
+                ));
+            }
         }
 
         param_ranges.finalize(params.len());
 
         (lir::Signature { params, returns }, param_ranges)
     }
-
-    fn lower_entry_block_params(
-        &self,
-        ctx: &mut build::FunctionCtx<'_>,
-        hir_params: &[hir::Value],
-        lir_params: &[(lir::signature::Value, lir::Value)],
-        param_ranges: &ParamRanges,
-    ) {
-        for (hir_param, lir_params) in hir_params
-            .iter()
-            .zip((0..hir_params.len()).map(|idx| &lir_params[param_ranges.get(idx)]))
-        {
-            let ty = hir_param.ty();
-            let mut param_values = SmallVec::new();
-
-            match lir_params {
-                [
-                    (
-                        lir::signature::Value {
-                            kind: lir::signature::ValueKind::StructArgument(size),
-                            ..
-                        },
-                        value,
-                    ),
-                ] => {
-                    assert_eq!(ctx.abi.hir_ty_size(ctx.ty_storage, ty), *size);
-
-                    let mut builder = ctx.lir_func_cursor.block_builder();
-
-                    for (offset, ty) in ty
-                        .offset_iter(ctx.ty_storage, ctx.abi)
-                        .zip(ty.lir_ty_iter(ctx.ty_storage))
-                    {
-                        let offset = builder.iconst(i64::try_from(offset).unwrap(), Ty::I64);
-                        let ptr = builder.ptr_add(*value, offset);
-
-                        param_values.push(builder.load(ptr, ty));
-                    }
-                }
-                values
-                    if values
-                        .iter()
-                        .all(|(value, _)| value.kind == lir::signature::ValueKind::Normal) =>
-                {
-                    let size = ctx.abi.lir_ty_size(values[0].1.ty());
-
-                    for (offset, ty) in ty
-                        .offset_iter(ctx.ty_storage, ctx.abi)
-                        .zip(ty.lir_ty_iter(ctx.ty_storage))
-                    {
-                        let (_, value) = &values[offset / size];
-                        let relative_offset = offset % size;
-                        let value = if ctx.abi.lir_ty_size(ty) == size {
-                            if ty == Ty::PTR {
-                                ctx.lir_func_cursor.block_builder().int_to_ptr(*value)
-                            } else {
-                                assert_eq!(ty, value.ty());
-
-                                *value
-                            }
-                        } else {
-                            let mut builder = ctx.lir_func_cursor.block_builder();
-                            let shift_amount =
-                                builder.iconst(u8::try_from(relative_offset * 8).unwrap(), Ty::I8);
-                            let shifted = builder.lshr(*value, shift_amount);
-
-                            builder.trunc(shifted, ty)
-                        };
-
-                        param_values.push(value);
-                    }
-                }
-                _ => unreachable!(),
-            }
-
-            ctx.lower_value(*hir_param, param_values);
-        }
-    }
-
-    fn lower_ret(
-        &self,
-        ctx: &mut build::FunctionCtx<'_>,
-        value: Option<(hir::Value, &[lir::signature::Value])>,
-    ) {
-        let values = if let Some((value, sig_values)) = value {
-            let ty = value.ty();
-            let values = ctx.lowered_value(value).to_vec();
-
-            if ctx.lir_func_cursor.decls.funcs[ctx.lir_func_cursor.func.idx]
-                .sig
-                .params[0]
-                .kind
-                == lir::signature::ValueKind::StructReturn
-            {
-                let base = ctx
-                    .lir_func_cursor
-                    .func
-                    .block_params(ctx.lir_func_cursor.func.entry_block().unwrap())[0];
-                let mut builder = ctx.lir_func_cursor.block_builder();
-
-                for (offset, value) in ty.offset_iter(ctx.ty_storage, ctx.abi).zip(values) {
-                    let offset = builder.iconst(i64::try_from(offset).unwrap(), Ty::I64);
-                    let ptr = builder.ptr_add(base, offset);
-
-                    builder.store(ptr, value);
-                }
-
-                vec![base]
-            } else {
-                let ret_ty = sig_values[0].ty;
-                let size = ctx.abi.lir_ty_size(ret_ty);
-                let mut ret_values = Vec::new();
-                let mut ret_value: Option<lir::Value> = None;
-                let mut iter = values
-                    .into_iter()
-                    .zip(ty.offset_iter(ctx.ty_storage, ctx.abi))
-                    .zip(ty.lir_ty_iter(ctx.ty_storage))
-                    .peekable();
-
-                while let Some(((value, offset), ty)) = iter.next() {
-                    let value = if ctx.abi.lir_ty_size(ty) == size {
-                        if ty == Ty::PTR {
-                            ctx.lir_func_cursor
-                                .block_builder()
-                                .ptr_to_int(value, Ty::I64)
-                        } else {
-                            assert_eq!(ty, value.ty());
-
-                            value
-                        }
-                    } else {
-                        let relative_offset = offset % size;
-                        let mut builder = ctx.lir_func_cursor.block_builder();
-                        let extended = builder.zext(value, ret_ty);
-                        let shift_amount =
-                            builder.iconst(u8::try_from(relative_offset * 8).unwrap(), Ty::I8);
-
-                        builder.shl(extended, shift_amount)
-                    };
-                    let value = ret_value.map_or(value, |ret_value| {
-                        ctx.lir_func_cursor.block_builder().or(ret_value, value)
-                    });
-                    let next_offset = iter.peek().map(|&((_, offset), _)| offset);
-
-                    if let Some(next_offset) = next_offset
-                        && offset / size != next_offset / size
-                    {
-                        ret_values.push(value);
-                        ret_value = None;
-                    } else {
-                        ret_value = Some(value);
-                    }
-                }
-
-                if let Some(ret_value) = ret_value {
-                    ret_values.push(ret_value);
-                }
-
-                ret_values
-            }
-        } else {
-            Vec::new()
-        };
-
-        ctx.lir_func_cursor.block_builder().ret(values);
-    }
 }
 
-#[derive(Clone, Copy)]
 struct ParamRegs {
-    integer: u8,
+    int_regs: Vec<Register>,
 }
 
 impl ParamRegs {
     fn new() -> Self {
-        Self { integer: 6 }
+        Self {
+            int_regs: vec![
+                Register::R9,
+                Register::R8,
+                Register::RCX,
+                Register::RDX,
+                Register::RSI,
+                Register::RDI,
+            ],
+        }
     }
 
-    fn try_alloc(&mut self, classes: &[ValueClass]) -> bool {
-        let mut new = *self;
+    fn try_alloc(&mut self, classes: &[ValueClass]) -> Option<SmallVec<[Register; 2]>> {
+        let mut int_regs = self.int_regs.len();
 
         for class in classes {
             match class {
                 ValueClass::Integer => {
-                    if new.integer == 0 {
-                        return false;
+                    if int_regs == 0 {
+                        return None;
                     }
 
-                    new.integer -= 1;
+                    int_regs -= 1;
                 }
                 ValueClass::Sse | ValueClass::SseUp => {
                     unimplemented!("SSE/SSEUP classes are unsupported yet!")
@@ -451,8 +389,6 @@ impl ParamRegs {
             }
         }
 
-        *self = new;
-
-        true
+        Some(self.int_regs.split_off(int_regs).into())
     }
 }
