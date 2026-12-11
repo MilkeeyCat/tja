@@ -35,5 +35,7 @@ pub fn compile(module: Module, ty_storage: &TyStorage, target: Rc<dyn Target>) {
         "`compile` must be called with the exact same `dyn Target` `Module` has"
     );
 
-    lir::build(module, ty_storage, target);
+    let module = lir::build(module, ty_storage, target.clone());
+
+    target.compile(module);
 }

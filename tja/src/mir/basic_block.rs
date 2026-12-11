@@ -10,3 +10,13 @@ pub(super) struct Block {
     pub(super) first_instr: Option<InstructionId>,
     pub(super) last_instr: Option<InstructionId>,
 }
+
+impl Block {
+    pub(super) fn new(params: Vec<VregIdx>) -> Self {
+        Self {
+            params,
+            first_instr: None,
+            last_instr: None,
+        }
+    }
+}

@@ -7,11 +7,11 @@ pub(crate) mod module;
 pub(crate) mod signature;
 mod ty;
 
+use basic_block::Block;
 pub(crate) use basic_block::BlockBuilder;
-use basic_block::{Block, BlockId};
+pub(crate) use basic_block::BlockId;
 pub(crate) use build::module as build;
-use function::Function;
-pub(crate) use function::FunctionCursor;
+pub(crate) use function::{Function, FunctionCursor};
 pub(crate) use instruction::{Instruction, InstructionId, Terminator};
 pub(crate) use module::{FunctionDeclaration, GlobalVariableDeclaration, Module};
 pub(crate) use signature::{ParamRanges, Signature};
@@ -21,7 +21,7 @@ use crate::{FunctionIdx, GlobalVariableIdx, Immediate};
 use derive_more::From;
 use std::{collections::BTreeMap, fmt};
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum Value {
     Param {
         ty: Ty,

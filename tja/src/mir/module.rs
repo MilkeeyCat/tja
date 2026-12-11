@@ -5,8 +5,22 @@ use crate::{
 };
 use std::collections::HashMap;
 
-pub(super) struct Module<I: Isa> {
+pub(crate) struct Module<I: Isa> {
     decls: Declarations,
     global_vars: HashMap<GlobalVariableIdx, GlobalVariable>,
     funcs: HashMap<FunctionIdx, Function<I>>,
+}
+
+impl<I: Isa> Module<I> {
+    pub(crate) fn new(
+        decls: Declarations,
+        global_vars: HashMap<GlobalVariableIdx, GlobalVariable>,
+        funcs: HashMap<FunctionIdx, Function<I>>,
+    ) -> Self {
+        Self {
+            decls,
+            global_vars,
+            funcs,
+        }
+    }
 }

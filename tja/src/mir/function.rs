@@ -1,4 +1,4 @@
-use crate::mir::{Block, BlockId, Instruction, InstructionId, Isa};
+use crate::mir::{Block, BlockId, Instruction, InstructionId, Isa, VregIdx, Vregs};
 use slotmap::SlotMap;
 
 struct InstructionNode<I: Instruction> {
@@ -14,17 +14,28 @@ struct BlockNode {
     next: Option<BlockId>,
 }
 
-pub(super) struct Function<I: Isa> {
+pub(crate) struct Function<I: Isa> {
     instrs: SlotMap<InstructionId, InstructionNode<I::Instruction>>,
     blocks: SlotMap<BlockId, BlockNode>,
     first_block: Option<BlockId>,
     last_block: Option<BlockId>,
+    pub(crate) vregs: Vregs<I>,
 }
 
 impl<I: Isa> Function<I> {
-    fn create_block(&mut self, block: Block) -> BlockId {
+    pub(super) fn new() -> Self {
+        Self {
+            instrs: SlotMap::with_key(),
+            blocks: SlotMap::with_key(),
+            first_block: None,
+            last_block: None,
+            vregs: Vregs::new(),
+        }
+    }
+
+    pub(super) fn create_block(&mut self, params: Vec<VregIdx>) -> BlockId {
         self.blocks.insert(BlockNode {
-            block,
+            block: Block::new(params),
             prev: None,
             next: None,
         })
@@ -148,14 +159,14 @@ enum CursorPosition {
     Instruction(InstructionId),
 }
 
-struct Cursor<'a, I: Isa> {
-    func: &'a mut Function<I>,
+pub(crate) struct FunctionCursor<'a, I: Isa> {
+    pub(crate) func: &'a mut Function<I>,
 
     pos: CursorPosition,
 }
 
-impl<'a, I: Isa> Cursor<'a, I> {
-    fn new(func: &'a mut Function<I>) -> Self {
+impl<'a, I: Isa> FunctionCursor<'a, I> {
+    pub(super) fn new(func: &'a mut Function<I>) -> Self {
         Self {
             func,
             pos: CursorPosition::Nowhere,
@@ -177,16 +188,14 @@ impl<'a, I: Isa> Cursor<'a, I> {
         }
     }
 
-    fn insert_block(&mut self, block: Block) {
-        let block = self.func.create_block(block);
-
+    pub(super) fn insert_block(&mut self, block: BlockId) {
         match self.current_block() {
             Some(cur) => self.func.insert_block_before(block, cur),
             None => self.func.append_block(block),
         }
     }
 
-    fn insert_instr<Instr: Into<I::Instruction>>(&mut self, instr: Instr) {
+    pub(crate) fn insert_instr<Instr: Into<I::Instruction>>(&mut self, instr: Instr) {
         let instr = self.func.create_instr(instr);
 
         match self.current_instr() {
@@ -195,7 +204,7 @@ impl<'a, I: Isa> Cursor<'a, I> {
         }
     }
 
-    fn prev_block(&mut self) -> Option<BlockId> {
+    pub(super) fn prev_block(&mut self) -> Option<BlockId> {
         let prev = match self.current_block() {
             Some(block) => self.func.prev_block(block),
             None => self.func.last_block(),
@@ -221,7 +230,7 @@ impl<'a, I: Isa> Cursor<'a, I> {
         prev
     }
 
-    fn next_block(&mut self) -> Option<BlockId> {
+    pub(super) fn next_block(&mut self) -> Option<BlockId> {
         let next = match self.current_block() {
             Some(block) => self.func.next_block(block),
             None => self.func.entry_block(),

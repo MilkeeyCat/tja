@@ -23,9 +23,9 @@ pub(crate) struct Declarations {
 
 pub(crate) struct Module {
     pub(super) target: Option<Rc<dyn Target>>,
-    pub(super) decls: Declarations,
-    pub(super) global_vars: HashMap<GlobalVariableIdx, GlobalVariable>,
-    pub(super) funcs: HashMap<FunctionIdx, Function>,
+    pub(crate) decls: Declarations,
+    pub(crate) global_vars: HashMap<GlobalVariableIdx, GlobalVariable>,
+    pub(crate) funcs: HashMap<FunctionIdx, Function>,
 }
 
 impl Module {

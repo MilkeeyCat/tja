@@ -117,11 +117,11 @@ impl Function {
         self.instrs.get(instr)?.next
     }
 
-    pub(super) fn blocks_iter<'a>(&'a self) -> BlocksIter<'a> {
+    pub(crate) fn blocks_iter<'a>(&'a self) -> BlocksIter<'a> {
         BlocksIter::new(self, self.first_block)
     }
 
-    pub(super) fn instrs_iter<'a>(&'a self, block: BlockId) -> InstructionsIter<'a> {
+    pub(crate) fn instrs_iter<'a>(&'a self, block: BlockId) -> InstructionsIter<'a> {
         InstructionsIter::new(self, self.blocks[block].block.first_instr)
     }
 
@@ -137,7 +137,7 @@ impl Function {
         &mut self.blocks[block].block
     }
 
-    pub(super) fn instr(&self, instr: InstructionId) -> &Instruction {
+    pub(crate) fn instr(&self, instr: InstructionId) -> &Instruction {
         &self.instrs[instr].instr
     }
 

@@ -4,7 +4,7 @@ pub(crate) mod intrinsic;
 use crate::{
     Architecture,
     hir::{self, TyStorage},
-    lir::{self, ParamRanges},
+    lir::{self, Module, ParamRanges},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -12,6 +12,8 @@ pub(crate) struct Register(u8);
 
 pub(crate) trait InternalTarget {
     fn abi(&self) -> &dyn Abi;
+
+    fn compile(&self, module: Module);
 }
 
 #[allow(private_bounds)]
