@@ -167,25 +167,6 @@ impl<'a, I: InstructionInserter> BlockBuilder<'a, I> {
         self.func.instr_results(instr)[0]
     }
 
-    pub(crate) fn int_to_ptr(&mut self, int: Value) -> Value {
-        let instr = self
-            .inserter
-            .insert_instr(self.func, Instruction::IntToPtr { int }, None);
-
-        self.func.instr_results(instr)[0]
-    }
-
-    pub(crate) fn ptr_to_int(&mut self, ptr: Value, ty: Ty) -> Value {
-        assert!(ptr.ty() == Ty::PTR);
-        assert!(ty.is_int());
-
-        let instr = self
-            .inserter
-            .insert_instr(self.func, Instruction::PtrToInt { ptr }, Some(ty));
-
-        self.func.instr_results(instr)[0]
-    }
-
     pub(crate) fn or(&mut self, lhs: Value, rhs: Value) -> Value {
         assert!(lhs.ty().is_int());
         assert!(lhs.ty() == rhs.ty());
@@ -274,8 +255,6 @@ impl InstructionInserter for AppendInstructionInserter<'_> {
             Instruction::Zext { .. } => vec![ty.unwrap()],
             Instruction::Trunc { .. } => vec![ty.unwrap()],
             Instruction::PtrAdd { .. } => vec![Ty::PTR],
-            Instruction::IntToPtr { .. } => vec![Ty::PTR],
-            Instruction::PtrToInt { .. } => vec![ty.unwrap()],
             Instruction::Or { lhs, .. } => vec![lhs.ty()],
             Instruction::Intrinsic(intrinsic) => intrinsic.result_tys(ty),
         };
