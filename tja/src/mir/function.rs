@@ -1,5 +1,14 @@
-use crate::mir::{Block, BlockId, Instruction, InstructionId, Isa, VregIdx, Vregs};
+use crate::{
+    FunctionIdx,
+    mir::{
+        Block, BlockId, Instruction, InstructionId, Isa, VregIdx, Vregs,
+        basic_block::BlocksIter,
+        instruction::{DisplayInstruction, InstructionsIter},
+        module::Module,
+    },
+};
 use slotmap::SlotMap;
+use std::fmt;
 
 struct InstructionNode<I: Instruction> {
     instr: I,
@@ -120,6 +129,10 @@ impl<I: Isa> Function<I> {
         self.first_block
     }
 
+    fn block(&self, block: BlockId) -> &Block {
+        &self.blocks[block].block
+    }
+
     fn first_instr(&self, block: BlockId) -> Option<InstructionId> {
         self.blocks[block].block.first_instr
     }
@@ -140,16 +153,38 @@ impl<I: Isa> Function<I> {
         self.instrs[instr].prev
     }
 
-    fn next_block(&self, block: BlockId) -> Option<BlockId> {
+    pub(crate) fn next_block(&self, block: BlockId) -> Option<BlockId> {
         self.blocks[block].next
     }
 
-    fn next_instr(&self, instr: InstructionId) -> Option<InstructionId> {
+    pub(crate) fn next_instr(&self, instr: InstructionId) -> Option<InstructionId> {
         self.instrs[instr].next
+    }
+
+    fn blocks_iter(&self) -> BlocksIter<'_, I> {
+        BlocksIter {
+            func: self,
+            next: self.first_block,
+        }
+    }
+
+    fn instrs_iter(&self, block: BlockId) -> InstructionsIter<'_, I> {
+        InstructionsIter {
+            func: self,
+            next: self.first_instr(block),
+        }
     }
 
     fn instr_block(&self, instr: InstructionId) -> Option<BlockId> {
         self.instrs[instr].block
+    }
+
+    pub(super) fn instr(&self, instr: InstructionId) -> &I::Instruction {
+        &self.instrs[instr].instr
+    }
+
+    fn display_instr(&self, instr: InstructionId) -> DisplayInstruction<'_, I> {
+        DisplayInstruction { func: self, instr }
     }
 }
 
@@ -254,5 +289,53 @@ impl<'a, I: Isa> FunctionCursor<'a, I> {
         }
 
         next
+    }
+}
+
+pub(crate) struct DisplayFunction<'a, I: Isa> {
+    pub(super) module: &'a Module<I>,
+    pub(super) func: FunctionIdx,
+}
+
+impl<I: Isa> fmt::Display for DisplayFunction<'_, I> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let decl = &self.module.decls.funcs[self.func];
+        let func = self.module.funcs.get(&self.func);
+
+        if func.is_some() {
+            write!(f, "define")?;
+        } else {
+            write!(f, "declare")?;
+        }
+
+        write!(f, " {}", decl.name)?;
+
+        if let Some(func) = func {
+            writeln!(f, " {{")?;
+
+            for (idx, block) in func.blocks_iter().enumerate() {
+                write!(f, "bb{}(", idx)?;
+
+                let mut iter = func.block(block).params.iter().peekable();
+
+                while let Some(&vreg) = iter.next() {
+                    write!(f, "{}: {}", vreg, func.vregs.get(vreg).reg_class)?;
+
+                    if iter.peek().is_some() {
+                        write!(f, ", ")?;
+                    }
+                }
+
+                writeln!(f, "):")?;
+
+                for instr in func.instrs_iter(block) {
+                    writeln!(f, "\t{}", func.display_instr(instr))?;
+                }
+            }
+
+            writeln!(f, "}}")?;
+        }
+
+        Ok(())
     }
 }

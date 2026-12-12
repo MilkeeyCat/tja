@@ -1,4 +1,5 @@
 use crate::mir;
+use std::fmt;
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct RegisterClass(u8);

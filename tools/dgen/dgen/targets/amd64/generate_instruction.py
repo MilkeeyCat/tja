@@ -25,6 +25,50 @@ def generate_instruction(buf: TextIOWrapper):
     writer.dedent()
     writer.writeln("}")
     writer.writeln("")
+    writer.writeln("impl TargetInstruction {")
+    writer.indent()
+    writer.writeln("fn name(&self) -> &'static str {")
+    writer.indent()
+    writer.writeln("match self {")
+    writer.indent()
+
+    for instr in INSTRUCTIONS:
+        writer.writeln(f'Self::{instr.name}(_) => "{instr.name}",')
+
+    writer.dedent()
+    writer.writeln("}")
+    writer.dedent()
+    writer.writeln("}")
+    writer.writeln("")
+    writer.writeln(
+        "fn fmt_operands<I: Isa<Register = amd64::Register>>(&self, f: &mut OperandFormatter<'_, I>) -> fmt::Result {"
+    )
+    writer.indent()
+    writer.writeln("match self {")
+    writer.indent()
+
+    for instr in INSTRUCTIONS:
+        ops = ", ".join([f"op{idx}" for idx in range(len(instr.operands))])
+        writer.writeln(f"Self::{instr.name}({instr.name}{{{ops}}}) => {{")
+        writer.indent()
+
+        for idx, op in enumerate(instr.operands):
+            fmt_kind, expr = op.fmt(f"op{idx}")
+
+            writer.writeln(f"f.{fmt_kind.value}({expr})?;")
+
+        writer.dedent()
+        writer.writeln("}")
+
+    writer.dedent()
+    writer.writeln("};")
+    writer.writeln("")
+    writer.writeln("Ok(())")
+    writer.dedent()
+    writer.writeln("}")
+    writer.dedent()
+    writer.writeln("}")
+    writer.writeln("")
 
     generate_instructions(writer)
 

@@ -16,3 +16,24 @@ def generate_register_class(buf: TextIOWrapper):
 
     writer.dedent()
     writer.writeln("}")
+    writer.writeln("")
+    writer.writeln("impl fmt::Display for RegisterClass {")
+    writer.indent()
+    writer.writeln("fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {")
+    writer.indent()
+    writer.writeln("match *self {")
+    writer.indent()
+
+    for reg_class in REGISTER_CLASSES:
+        writer.writeln(
+            f'Self::{reg_class.name.upper()} => write!(f, "{reg_class.name.lower()}"),'
+        )
+
+    writer.writeln("_ => unreachable!(),")
+
+    writer.dedent()
+    writer.writeln("}")
+    writer.dedent()
+    writer.writeln("}")
+    writer.dedent()
+    writer.writeln("}")

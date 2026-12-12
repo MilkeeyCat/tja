@@ -4,7 +4,7 @@ use crate::{
     mir::{self, Isa},
     target::{
         self, Abi, InternalTarget,
-        amd64::{Instruction, InstructionSelector, RegisterClass, SysvAbi},
+        amd64::{Instruction, InstructionSelector, Register, RegisterClass, SysvAbi},
     },
 };
 use smallvec::SmallVec;
@@ -40,6 +40,7 @@ impl target::Target for Backend {
 impl Isa for Backend {
     type Instruction = Instruction;
     type InstructionSelector = InstructionSelector;
+    type Register = Register;
     type RegisterClass = RegisterClass;
 
     fn reg_classes_for_ty(ty: Ty) -> SmallVec<[Self::RegisterClass; 1]> {

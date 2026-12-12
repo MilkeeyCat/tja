@@ -1,4 +1,7 @@
-use crate::{mir::PhysicalRegister, target};
+use crate::{
+    mir::PhysicalRegister,
+    target::{self, amd64::RegisterClass},
+};
 use std::fmt;
 
 #[derive(Debug, Clone, Copy)]
@@ -22,7 +25,7 @@ impl RegisterSize {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) struct Register(u8);
+pub(crate) struct Register(u8);
 
 impl From<Register> for target::Register {
     fn from(reg: Register) -> Self {
@@ -32,4 +35,10 @@ impl From<Register> for target::Register {
 
 include!(concat!(env!("OUT_DIR"), "/amd64/register.rs"));
 
-impl PhysicalRegister for Register {}
+impl PhysicalRegister for Register {
+    type Class = RegisterClass;
+
+    fn class(&self) -> Self::Class {
+        self.class()
+    }
+}

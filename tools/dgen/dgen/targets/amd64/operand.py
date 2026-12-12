@@ -1,8 +1,13 @@
 from abc import ABC, abstractmethod
-from enum import IntFlag
+from enum import Enum, IntFlag
 
 from dgen.register import Register
 from dgen.register_class import RegisterClass
+
+
+class OperandFmtKind(Enum):
+    DEF = "def"
+    OPERAND = "operand"
 
 
 class Operand(ABC):
@@ -10,6 +15,10 @@ class Operand(ABC):
 
     @abstractmethod
     def type(self) -> str:
+        pass
+
+    @abstractmethod
+    def fmt(self, op_name: str) -> tuple[OperandFmtKind, str]:
         pass
 
 
@@ -22,6 +31,9 @@ class ImmediateOperand(Operand):
     def type(self) -> str:
         return "Immediate"
 
+    def fmt(self, op_name: str) -> tuple[OperandFmtKind, str]:
+        return OperandFmtKind.OPERAND, op_name
+
 
 class MemoryOperand(Operand):
     bits: int
@@ -32,15 +44,24 @@ class MemoryOperand(Operand):
     def type(self) -> str:
         return "Memory"
 
+    def fmt(self, op_name: str) -> tuple[OperandFmtKind, str]:
+        return OperandFmtKind.OPERAND, '"TODO"'
+
 
 class EffectiveAddressOperand(Operand):
     def type(self) -> str:
         return "EffectiveAddress"
 
+    def fmt(self, op_name: str) -> tuple[OperandFmtKind, str]:
+        return OperandFmtKind.OPERAND, '"TODO"'
+
 
 class BlockOperand(Operand):
     def type(self) -> str:
         return "BlockId"
+
+    def fmt(self, op_name: str) -> tuple[OperandFmtKind, str]:
+        return OperandFmtKind.OPERAND, '"TODO"'
 
 
 class AccessType(IntFlag):
@@ -63,6 +84,12 @@ class RegisterOperand(Operand):
 
     def type(self) -> str:
         return "Register"
+
+    def fmt(self, op_name: str) -> tuple[OperandFmtKind, str]:
+        if self.access_type & AccessType.Write:
+            return OperandFmtKind.DEF, f"*{op_name}"
+
+        return OperandFmtKind.OPERAND, f"{op_name}"
 
 
 def implicit(reg_op: RegisterOperand) -> RegisterOperand:

@@ -1,6 +1,7 @@
 from io import TextIOWrapper
 
 from dgen.register import REGISTERS, Register
+from dgen.register_class import REGISTER_CLASSES
 from dgen.writer import Writer
 
 
@@ -62,6 +63,28 @@ def generate_register(buf: TextIOWrapper):
         writer.writeln("}")
 
     writer.writeln(f"_ => unreachable!(),")
+    writer.dedent()
+    writer.writeln("}")
+    writer.dedent()
+    writer.writeln("}")
+    writer.writeln("")
+    writer.writeln("fn class(&self) -> RegisterClass {")
+    writer.indent()
+    writer.writeln("match *self {")
+    writer.indent()
+
+    for reg in REGISTERS:
+        reg_class = next(
+            (reg_class for reg_class in REGISTER_CLASSES if reg in reg_class.registers),
+            None,
+        )
+        assert reg_class is not None
+
+        writer.writeln(
+            f"Self::{reg.name.upper()} => RegisterClass::{reg_class.name.upper()},"
+        )
+
+    writer.writeln("_ => unreachable!(),")
     writer.dedent()
     writer.writeln("}")
     writer.dedent()

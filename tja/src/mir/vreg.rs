@@ -4,14 +4,21 @@ use crate::{
 };
 use index_vec::IndexVec;
 use smallvec::SmallVec;
+use std::fmt;
 use tja_macros::define_index_type;
 
 define_index_type! {
     pub(crate) struct VregIdx = usize;
 }
 
-struct Vreg<C: RegisterClass> {
-    reg_class: C,
+impl fmt::Display for VregIdx {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "v{}", self.index())
+    }
+}
+
+pub(super) struct Vreg<C: RegisterClass> {
+    pub(super) reg_class: C,
 }
 
 pub(crate) struct Vregs<I: Isa>(IndexVec<VregIdx, Vreg<I::RegisterClass>>);
@@ -26,5 +33,9 @@ impl<I: Isa> Vregs<I> {
             .iter()
             .map(|&class| self.0.push(Vreg { reg_class: class }))
             .collect()
+    }
+
+    pub(super) fn get(&self, vreg: VregIdx) -> &Vreg<I::RegisterClass> {
+        &self.0[vreg]
     }
 }
