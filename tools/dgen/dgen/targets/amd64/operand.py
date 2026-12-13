@@ -10,8 +10,8 @@ class OperandFmtKind(Enum):
     OPERAND = "operand"
 
 
-class Operand(ABC):
-    pass
+class MIROperand(ABC):
+    """MIR instruction operand."""
 
     @abstractmethod
     def type(self) -> str:
@@ -22,7 +22,17 @@ class Operand(ABC):
         pass
 
 
-class ImmediateOperand(Operand):
+class HwOperand(ABC):
+    """Hardware instruction operand.
+    One hardware operand can expand into multiple MIR operands.
+    """
+
+    @abstractmethod
+    def mir_operands(self) -> list[MIROperand]:
+        pass
+
+
+class ImmediateOperand(MIROperand):
     bits: int
 
     def __init__(self, bits: int) -> None:
@@ -35,7 +45,7 @@ class ImmediateOperand(Operand):
         return OperandFmtKind.OPERAND, op_name
 
 
-class MemoryOperand(Operand):
+class MemoryOperand(MIROperand):
     bits: int
 
     def __init__(self, bits: int) -> None:
@@ -48,7 +58,7 @@ class MemoryOperand(Operand):
         return OperandFmtKind.OPERAND, '"TODO"'
 
 
-class EffectiveAddressOperand(Operand):
+class EffectiveAddressOperand(MIROperand):
     def type(self) -> str:
         return "EffectiveAddress"
 
@@ -59,7 +69,7 @@ class EffectiveAddressOperand(Operand):
         )
 
 
-class BlockOperand(Operand):
+class BlockOperand(MIROperand):
     def type(self) -> str:
         return "BlockId"
 
@@ -73,41 +83,77 @@ class AccessType(IntFlag):
     ReadWrite = Read | Write
 
 
-class RegisterOperand(Operand):
+class MIRRegisterOperand(MIROperand):
+    reg_or_rc: Register | RegisterClass
+    is_def: bool
+    is_implicit: bool
+
+    def __init__(
+        self, reg_or_rc: Register | RegisterClass, is_def: bool, is_implicit: bool
+    ) -> None:
+        self.reg_or_rc = reg_or_rc
+        self.is_def = is_def
+        self.is_implicit = is_implicit
+
+    def type(self) -> str:
+        return "Register"
+
+    def fmt(self, op_name: str) -> tuple[OperandFmtKind, str]:
+        if self.is_def:
+            return OperandFmtKind.DEF, f"*{op_name}"
+
+        return OperandFmtKind.OPERAND, f"{op_name}"
+
+
+class HwRegisterOperand(HwOperand):
     reg_or_rc: Register | RegisterClass
     access_type: AccessType
-    implicit: bool
+    is_implicit: bool
 
     def __init__(
         self, reg_or_rc: Register | RegisterClass, access_type: AccessType
     ) -> None:
         self.reg_or_rc = reg_or_rc
         self.access_type = access_type
-        self.implicit = False
+        self.is_implicit = False
 
-    def type(self) -> str:
-        return "Register"
+    def mir_operands(self) -> list[MIROperand]:
+        ops: list[MIROperand] = []
 
-    def fmt(self, op_name: str) -> tuple[OperandFmtKind, str]:
         if self.access_type & AccessType.Write:
-            return OperandFmtKind.DEF, f"*{op_name}"
+            ops.append(
+                MIRRegisterOperand(
+                    self.reg_or_rc,
+                    True,
+                    self.is_implicit,
+                )
+            )
 
-        return OperandFmtKind.OPERAND, f"{op_name}"
+        if self.access_type & AccessType.Read:
+            ops.append(
+                MIRRegisterOperand(
+                    self.reg_or_rc,
+                    False,
+                    self.is_implicit,
+                )
+            )
+
+        return ops
 
 
-def implicit(reg_op: RegisterOperand) -> RegisterOperand:
-    reg_op.implicit = True
+def implicit(reg_op: HwRegisterOperand) -> HwRegisterOperand:
+    reg_op.is_implicit = True
 
     return reg_op
 
 
-def r(reg_or_rc: Register | RegisterClass) -> RegisterOperand:
-    return RegisterOperand(reg_or_rc, AccessType.Read)
+def r(reg_or_rc: Register | RegisterClass) -> HwRegisterOperand:
+    return HwRegisterOperand(reg_or_rc, AccessType.Read)
 
 
-def w(reg_or_rc: Register | RegisterClass) -> RegisterOperand:
-    return RegisterOperand(reg_or_rc, AccessType.Write)
+def w(reg_or_rc: Register | RegisterClass) -> HwRegisterOperand:
+    return HwRegisterOperand(reg_or_rc, AccessType.Write)
 
 
-def rw(reg_or_rc: Register | RegisterClass) -> RegisterOperand:
-    return RegisterOperand(reg_or_rc, AccessType.ReadWrite)
+def rw(reg_or_rc: Register | RegisterClass) -> HwRegisterOperand:
+    return HwRegisterOperand(reg_or_rc, AccessType.ReadWrite)
