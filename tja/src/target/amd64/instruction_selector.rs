@@ -3,9 +3,9 @@ use crate::{
     mir::{self, build},
     target::{
         amd64::{
-            Backend, EffectiveAddress, Instruction, Intrinsic, Memory, instruction as instr,
+            Backend, EffectiveAddress, Instruction, Intrinsic, Memory, OperandSize,
+            instruction as instr,
             operands::{Base, Scale},
-            register::RegisterSize,
         },
         intrinsic::AnyIntrinsic,
     },
@@ -142,7 +142,7 @@ impl mir::InstructionSelector<Backend> for InstructionSelector {
                         Instruction::ResizeRegister {
                             dest: dest.into(),
                             reg: tmp.into(),
-                            size: RegisterSize::Qword,
+                            size: OperandSize::Qword,
                         }
                     }
                     _ => unreachable!(),
@@ -155,10 +155,10 @@ impl mir::InstructionSelector<Backend> for InstructionSelector {
                 let result = ctx.lir_func.instr_results(instr)[0];
                 let dest = ctx.value_vregs(result)[0];
                 let size = match result.ty() {
-                    lir::Ty::I8 => RegisterSize::Byte,
-                    lir::Ty::I16 => RegisterSize::Word,
-                    lir::Ty::I32 => RegisterSize::Dword,
-                    lir::Ty::I64 => RegisterSize::Qword,
+                    lir::Ty::I8 => OperandSize::Byte,
+                    lir::Ty::I16 => OperandSize::Word,
+                    lir::Ty::I32 => OperandSize::Dword,
+                    lir::Ty::I64 => OperandSize::Qword,
                     _ => unreachable!(),
                 };
 
@@ -231,7 +231,7 @@ impl mir::InstructionSelector<Backend> for InstructionSelector {
                             .insert_instr(Instruction::ResizeRegister {
                                 dest: dest.into(),
                                 reg: cleared.into(),
-                                size: RegisterSize::Qword,
+                                size: OperandSize::Qword,
                             });
 
                         dest

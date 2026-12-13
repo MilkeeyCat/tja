@@ -10,10 +10,10 @@ IMM16 = ImmediateOperand(16)
 IMM32 = ImmediateOperand(32)
 IMM64 = ImmediateOperand(64)
 
-MEM8 = MemoryOperand(8)
-MEM16 = MemoryOperand(16)
-MEM32 = MemoryOperand(32)
-MEM64 = MemoryOperand(64)
+MEM8 = MemoryOperand(8, "Byte")
+MEM16 = MemoryOperand(16, "Word")
+MEM32 = MemoryOperand(32, "Dword")
+MEM64 = MemoryOperand(64, "Qword")
 
 ADDR = EffectiveAddressOperand()
 

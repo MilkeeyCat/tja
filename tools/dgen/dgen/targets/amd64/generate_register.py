@@ -16,7 +16,7 @@ def generate_register(buf: TextIOWrapper):
         writer.writeln(f"pub(super) const {reg.name.upper()}: Self = Self({i});")
 
     writer.writeln("")
-    writer.writeln("pub(super) fn resize(self, size: RegisterSize) -> Self {")
+    writer.writeln("pub(super) fn resize(self, size: OperandSize) -> Self {")
     writer.indent()
     writer.writeln("match self {")
     writer.indent()
@@ -54,7 +54,7 @@ def generate_register(buf: TextIOWrapper):
 
         for variant, bits in size_to_bits.items():
             writer.writeln(
-                f"RegisterSize::{variant} => Self::{regs[bits].name.upper()},"
+                f"OperandSize::{variant} => Self::{regs[bits].name.upper()},"
             )
 
         writer.dedent()

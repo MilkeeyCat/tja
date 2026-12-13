@@ -3,7 +3,7 @@ use crate::{
     lir::{self, ParamRanges},
     target::{
         Abi, CallingConvention,
-        amd64::{Register, RegisterSize},
+        amd64::{OperandSize, Register},
     },
 };
 use smallvec::SmallVec;
@@ -277,7 +277,7 @@ impl CallingConvention for CallingConv {
                                 return_regs
                                     .next()
                                     .unwrap()
-                                    .resize(RegisterSize::from_bytes(abi.lir_ty_size(ty))),
+                                    .resize(OperandSize::from_bytes(abi.lir_ty_size(ty))),
                                 ty,
                                 idx * 8,
                             ),
@@ -332,7 +332,7 @@ impl CallingConvention for CallingConv {
                             ValueClass::Integer => class.to_reg_value(
                                 regs.next()
                                     .unwrap()
-                                    .resize(RegisterSize::from_bytes(abi.lir_ty_size(ty))),
+                                    .resize(OperandSize::from_bytes(abi.lir_ty_size(ty))),
                                 ty,
                                 idx * 8,
                             ),

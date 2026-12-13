@@ -47,15 +47,20 @@ class ImmediateOperand(MIROperand):
 
 class MemoryOperand(MIROperand):
     bits: int
+    operand_size: str
 
-    def __init__(self, bits: int) -> None:
+    def __init__(self, bits: int, operand_size: str) -> None:
         self.bits = bits
+        self.operand_size = operand_size
 
     def type(self) -> str:
         return "Memory"
 
     def fmt(self, op_name: str) -> tuple[OperandFmtKind, str]:
-        return OperandFmtKind.OPERAND, '"TODO"'
+        return (
+            OperandFmtKind.OPERAND,
+            f"DisplayMemory::new({op_name}, OperandSize::{self.operand_size}, f.decls)",
+        )
 
 
 class EffectiveAddressOperand(MIROperand):

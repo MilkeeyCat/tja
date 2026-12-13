@@ -1,7 +1,8 @@
 use crate::{
     mir::{self, BlockId, Isa, VregIdx, instruction::OperandFormatter},
     target::amd64::{
-        self, EffectiveAddress, Immediate, Memory, RegisterSize, operands::DisplayEffectiveAddress,
+        self, EffectiveAddress, Immediate, Memory, OperandSize,
+        operands::{DisplayEffectiveAddress, DisplayMemory},
     },
 };
 use std::fmt;
@@ -15,7 +16,7 @@ pub(crate) enum Instruction {
     ResizeRegister {
         dest: Register,
         reg: Register,
-        size: RegisterSize,
+        size: OperandSize,
     },
     Target(TargetInstruction),
 }

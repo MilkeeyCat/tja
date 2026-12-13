@@ -1,33 +1,11 @@
 use crate::{
     mir::PhysicalRegister,
-    target::{self, amd64::RegisterClass},
+    target::{
+        self,
+        amd64::{OperandSize, RegisterClass},
+    },
 };
-use derive_more::Display;
 use std::fmt;
-
-#[derive(Debug, Clone, Copy, Display)]
-pub(crate) enum RegisterSize {
-    #[display("byte")]
-    Byte,
-    #[display("word")]
-    Word,
-    #[display("dword")]
-    Dword,
-    #[display("qword")]
-    Qword,
-}
-
-impl RegisterSize {
-    pub(super) fn from_bytes(bytes: usize) -> Self {
-        match bytes {
-            1 => Self::Byte,
-            2 => Self::Word,
-            4 => Self::Dword,
-            8 => Self::Qword,
-            _ => panic!("invalid register size: {}", bytes),
-        }
-    }
-}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Register(u8);
