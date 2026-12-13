@@ -1,6 +1,8 @@
 use crate::{
     mir::{self, BlockId, Isa, VregIdx, instruction::OperandFormatter},
-    target::amd64::{self, EffectiveAddress, Immediate, Memory, operands::DisplayEffectiveAddress},
+    target::amd64::{
+        self, EffectiveAddress, Immediate, Memory, RegisterSize, operands::DisplayEffectiveAddress,
+    },
 };
 use std::fmt;
 
@@ -10,6 +12,11 @@ include!(concat!(env!("OUT_DIR"), "/amd64/instruction.rs"));
 
 pub(crate) enum Instruction {
     Params(Box<[(VregIdx, amd64::Register)]>),
+    ResizeRegister {
+        dest: Register,
+        reg: Register,
+        size: RegisterSize,
+    },
     Target(TargetInstruction),
 }
 
@@ -19,6 +26,7 @@ impl mir::Instruction for Instruction {
     fn name(&self) -> &'static str {
         match self {
             Self::Params(_) => "params",
+            Self::ResizeRegister { .. } => "resize_reg",
             Self::Target(instr) => instr.name(),
         }
     }
@@ -34,6 +42,11 @@ impl mir::Instruction for Instruction {
                 }
 
                 Ok(())
+            }
+            &Self::ResizeRegister { dest, reg, size } => {
+                f.def(dest)?;
+                f.operand(reg)?;
+                f.operand(size)
             }
             Self::Target(instr) => instr.fmt_operands(f),
         }

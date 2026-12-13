@@ -1,5 +1,5 @@
 from .register_classes import GPR16, GPR32, GPR64, GPR8
-from .registers import AH, AL, AX, DX, EAX, EDX, RAX, RBP, RDX
+from .registers import AH, AL, AX, DX, EAX, EDX, RAX, RBP, RDX, CL
 from .instruction import Instruction
 from .operand import r, w, rw, implicit
 from .operands import *
@@ -36,6 +36,20 @@ Instruction("mov_ri32", "mov", [w(GPR32), IMM32])
 Instruction("mov_mi32", "mov", [MEM32, IMM32])
 
 Instruction("mov_ri64", "mov", [w(GPR64), IMM64])
+
+
+# ==============================================================================
+# MOVZX
+# ==============================================================================
+
+
+Instruction("movzx_r16r8", "movzx", [w(GPR16), r(GPR8)])
+
+Instruction("movzx_r32r8", "movzx", [w(GPR32), r(GPR8)])
+Instruction("movzx_r32r16", "movzx", [w(GPR32), r(GPR16)])
+
+Instruction("movzx_r64r8", "movzx", [w(GPR64), r(GPR8)])
+Instruction("movzx_r64r16", "movzx", [w(GPR64), r(GPR16)])
 
 
 # ==============================================================================
@@ -168,6 +182,17 @@ Instruction("cmp_ri8", "cmp", [r(GPR8), IMM8])
 
 
 # ==============================================================================
+# OR
+# ==============================================================================
+
+
+Instruction("or_rr8", "or", [rw(GPR8), r(GPR8)])
+Instruction("or_rr16", "or", [rw(GPR16), r(GPR16)])
+Instruction("or_rr32", "or", [rw(GPR32), r(GPR32)])
+Instruction("or_rr64", "or", [rw(GPR64), r(GPR64)])
+
+
+# ==============================================================================
 # XOR
 # ==============================================================================
 
@@ -191,7 +216,10 @@ Instruction("lea_r64", "lea", [w(GPR64), ADDR])
 # ==============================================================================
 
 
-Instruction("shl_r64i8", "shl", [rw(GPR64), IMM8])
+Instruction("shl_r8_cl", "shl", [rw(GPR8), implicit(r(CL))])
+Instruction("shl_r16_cl", "shl", [rw(GPR16), implicit(r(CL))])
+Instruction("shl_r32_cl", "shl", [rw(GPR32), implicit(r(CL))])
+Instruction("shl_r64_cl", "shl", [rw(GPR64), implicit(r(CL))])
 
 
 # ==============================================================================
@@ -199,7 +227,10 @@ Instruction("shl_r64i8", "shl", [rw(GPR64), IMM8])
 # ==============================================================================
 
 
-Instruction("shr_r64i8", "shr", [rw(GPR64), IMM8])
+Instruction("shr_r8_cl", "shr", [rw(GPR8), implicit(r(CL))])
+Instruction("shr_r16_cl", "shr", [rw(GPR16), implicit(r(CL))])
+Instruction("shr_r32_cl", "shr", [rw(GPR32), implicit(r(CL))])
+Instruction("shr_r64_cl", "shr", [rw(GPR64), implicit(r(CL))])
 
 
 # ==============================================================================
@@ -277,3 +308,11 @@ Instruction("ret", "ret", [])
 Instruction("cwd", "cwd", [implicit(w(DX)), implicit(r(AX))])
 Instruction("cdq", "cdq", [implicit(w(EDX)), implicit(r(EAX))])
 Instruction("cqo", "cqo", [implicit(w(RDX)), implicit(r(RAX))])
+
+
+# ==============================================================================
+# MISC
+# ==============================================================================
+
+
+Instruction("rdtsc", "rdtsc", [implicit(w(EDX)), implicit(w(EAX))])

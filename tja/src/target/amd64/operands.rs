@@ -8,8 +8,14 @@ use std::fmt;
 #[from(u8, i8, u16, i16, u32, i32, i64)]
 pub(super) struct Immediate(i64);
 
+impl From<crate::Immediate> for Immediate {
+    fn from(imm: crate::Immediate) -> Self {
+        Self(imm.0)
+    }
+}
+
 #[derive(Debug)]
-pub(super) struct Memory(EffectiveAddress);
+pub(super) struct Memory(pub(super) EffectiveAddress);
 
 #[derive(Debug)]
 pub(super) enum Base {

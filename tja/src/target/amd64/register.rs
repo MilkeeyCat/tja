@@ -2,13 +2,18 @@ use crate::{
     mir::PhysicalRegister,
     target::{self, amd64::RegisterClass},
 };
+use derive_more::Display;
 use std::fmt;
 
-#[derive(Debug, Clone, Copy)]
-pub(super) enum RegisterSize {
+#[derive(Debug, Clone, Copy, Display)]
+pub(crate) enum RegisterSize {
+    #[display("byte")]
     Byte,
+    #[display("word")]
     Word,
+    #[display("dword")]
     Dword,
+    #[display("qword")]
     Qword,
 }
 

@@ -14,7 +14,7 @@ pub(crate) struct FunctionCtx<'a, I: Isa> {
 }
 
 impl<I: Isa> FunctionCtx<'_, I> {
-    fn value_vregs(&mut self, value: Value) -> &[VregIdx] {
+    pub(crate) fn value_vregs(&mut self, value: Value) -> &[VregIdx] {
         self.vregs
             .entry(value)
             .or_insert_with_key(|&value| self.mir_func_cursor.func.vregs.alloc(value.ty()))
