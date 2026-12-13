@@ -16,7 +16,7 @@ pub(crate) use instruction::Instruction;
 use instruction::InstructionId;
 use module::Module;
 pub(crate) use register::{PhysicalRegister, Register};
-use vreg::{VregIdx, Vregs};
+pub(crate) use vreg::{VregIdx, Vregs};
 
 use crate::lir::{self, Ty};
 use smallvec::SmallVec;
@@ -36,4 +36,8 @@ pub(crate) trait Isa: Sized {
     type RegisterClass: RegisterClass;
 
     fn reg_classes_for_ty(ty: Ty) -> SmallVec<[Self::RegisterClass; 1]>;
+
+    fn gen_params(cursor: &mut FunctionCursor<'_, Self>, params: Vec<(VregIdx, Self::Register)>);
+
+    fn gen_load_stack_addr(cursor: &mut FunctionCursor<'_, Self>, dest: VregIdx, offset: usize);
 }

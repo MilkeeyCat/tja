@@ -33,6 +33,12 @@ impl From<Register> for target::Register {
     }
 }
 
+impl From<target::Register> for Register {
+    fn from(reg: target::Register) -> Self {
+        Self(reg.0)
+    }
+}
+
 include!(concat!(env!("OUT_DIR"), "/amd64/register.rs"));
 
 impl PhysicalRegister for Register {

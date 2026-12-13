@@ -53,7 +53,10 @@ class EffectiveAddressOperand(Operand):
         return "EffectiveAddress"
 
     def fmt(self, op_name: str) -> tuple[OperandFmtKind, str]:
-        return OperandFmtKind.OPERAND, '"TODO"'
+        return (
+            OperandFmtKind.OPERAND,
+            f"DisplayEffectiveAddress::new({op_name}, f.decls)",
+        )
 
 
 class BlockOperand(Operand):

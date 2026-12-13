@@ -1,5 +1,6 @@
 use crate::{
     FunctionIdx,
+    lir::module::Declarations,
     mir::{
         Block, BlockId, Instruction, InstructionId, Isa, VregIdx, Vregs,
         basic_block::BlocksIter,
@@ -153,6 +154,10 @@ impl<I: Isa> Function<I> {
         self.instrs[instr].prev
     }
 
+    pub(crate) fn block_params(&self, block: BlockId) -> &[VregIdx] {
+        &self.block(block).params
+    }
+
     pub(crate) fn next_block(&self, block: BlockId) -> Option<BlockId> {
         self.blocks[block].next
     }
@@ -183,8 +188,16 @@ impl<I: Isa> Function<I> {
         &self.instrs[instr].instr
     }
 
-    fn display_instr(&self, instr: InstructionId) -> DisplayInstruction<'_, I> {
-        DisplayInstruction { func: self, instr }
+    fn display_instr<'a>(
+        &'a self,
+        instr: InstructionId,
+        decls: &'a Declarations,
+    ) -> DisplayInstruction<'a, I> {
+        DisplayInstruction {
+            func: self,
+            decls,
+            instr,
+        }
     }
 }
 
@@ -329,7 +342,7 @@ impl<I: Isa> fmt::Display for DisplayFunction<'_, I> {
                 writeln!(f, "):")?;
 
                 for instr in func.instrs_iter(block) {
-                    writeln!(f, "\t{}", func.display_instr(instr))?;
+                    writeln!(f, "\t{}", func.display_instr(instr, &self.module.decls))?;
                 }
             }
 

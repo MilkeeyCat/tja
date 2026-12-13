@@ -1,4 +1,7 @@
-use crate::mir::{Function, Isa, PhysicalRegister, Register};
+use crate::{
+    lir::module::Declarations,
+    mir::{Function, Isa, PhysicalRegister, Register},
+};
 use slotmap::new_key_type;
 use std::fmt::{self, Write};
 
@@ -36,6 +39,7 @@ impl<I: Isa> Iterator for InstructionsIter<'_, I> {
 
 pub(crate) struct OperandFormatter<'a, I: Isa> {
     func: &'a Function<I>,
+    pub(crate) decls: &'a Declarations,
     defs: String,
     operands: String,
 }
@@ -60,6 +64,7 @@ impl<I: Isa> OperandFormatter<'_, I> {
 
 pub(super) struct DisplayInstruction<'a, I: Isa> {
     pub(super) func: &'a Function<I>,
+    pub(super) decls: &'a Declarations,
     pub(super) instr: InstructionId,
 }
 
@@ -67,6 +72,7 @@ impl<I: Isa> fmt::Display for DisplayInstruction<'_, I> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let mut fmt = OperandFormatter {
             func: self.func,
+            decls: self.decls,
             defs: String::new(),
             operands: String::new(),
         };

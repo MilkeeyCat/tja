@@ -11,7 +11,7 @@ pub(super) fn module<I: Isa>(module: lir::Module) -> mir::Module<I> {
     let funcs = module
         .funcs
         .into_iter()
-        .map(|(idx, func)| (idx, function::build(func)))
+        .map(|(idx, func)| (idx, function::build(func, &module.decls)))
         .collect();
 
     mir::Module::new(module.decls, module.global_vars, funcs)

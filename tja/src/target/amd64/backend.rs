@@ -1,10 +1,14 @@
 use crate::{
     Architecture,
     lir::{Module, Ty},
-    mir::{self, Isa},
+    mir::{self, FunctionCursor, Isa, VregIdx},
     target::{
         self, Abi, InternalTarget,
-        amd64::{Instruction, InstructionSelector, Register, RegisterClass, SysvAbi},
+        amd64::{
+            EffectiveAddress, Instruction, InstructionSelector, Register, RegisterClass, SysvAbi,
+            instruction as instr,
+            operands::{Base, Scale},
+        },
     },
 };
 use smallvec::SmallVec;
@@ -52,5 +56,21 @@ impl Isa for Backend {
             _ => unreachable!(),
         }]
         .into()
+    }
+
+    fn gen_params(cursor: &mut FunctionCursor<'_, Self>, params: Vec<(VregIdx, Self::Register)>) {
+        cursor.insert_instr(Instruction::Params(params.into_boxed_slice()));
+    }
+
+    fn gen_load_stack_addr(cursor: &mut FunctionCursor<'_, Self>, dest: VregIdx, offset: usize) {
+        cursor.insert_instr(instr::lea_r64::new(
+            dest,
+            EffectiveAddress {
+                base: Base::Register(Register::RBP.into()),
+                index: None,
+                scale: Scale::default(),
+                displacement: Some(offset.try_into().unwrap()),
+            },
+        ));
     }
 }

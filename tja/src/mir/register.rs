@@ -1,7 +1,10 @@
-use crate::mir::{Isa, RegisterClass, VregIdx, Vregs};
+use crate::{
+    mir::{Isa, RegisterClass, VregIdx, Vregs},
+    target,
+};
 use derive_more::{Display, From};
 
-pub(crate) trait PhysicalRegister: std::fmt::Display {
+pub(crate) trait PhysicalRegister: From<target::Register> + std::fmt::Display {
     type Class: RegisterClass;
 
     fn class(&self) -> Self::Class;
