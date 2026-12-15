@@ -97,7 +97,7 @@ def generate_instructions(writer: Writer):
         for idx, operand in enumerate(instr.operands):
             writer.buf.write(f"op{idx}: impl Into<{operand.type()}>, ")
 
-        writer.writeln(") -> Self {")
+        writer.buf.write(") -> Self {\n")
         writer.indent()
         writer.writeln("Self {")
         writer.indent()
@@ -113,7 +113,7 @@ def generate_instructions(writer: Writer):
         writer.writeln("}")
         writer.writeln("")
 
-        writer.write(f"impl From<{instr.name}> for Instruction {{")
+        writer.writeln(f"impl From<{instr.name}> for Instruction {{")
         writer.indent()
         writer.writeln(f"fn from(instr: {instr.name}) -> Self {{")
         writer.indent()
