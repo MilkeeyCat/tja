@@ -1,7 +1,7 @@
 use crate::{
     FunctionIdx,
     lir::{
-        Block, BlockBuilder, BlockId, Instruction, InstructionId, Module, Ty, Value,
+        Block, BlockBuilder, BlockId, Instruction, InstructionId, Module, Terminator, Ty, Value,
         basic_block::{AppendInstructionInserter, BlocksIter},
         instruction::{DisplayInstruction, DisplayTerminator, InstructionsIter},
         module::Declarations,
@@ -139,6 +139,10 @@ impl Function {
 
     pub(crate) fn instr(&self, instr: InstructionId) -> &Instruction {
         &self.instrs[instr].instr
+    }
+
+    pub(crate) fn terminator(&self, block: BlockId) -> &Terminator {
+        self.block(block).terminator()
     }
 
     pub(super) fn display_instr<'a>(

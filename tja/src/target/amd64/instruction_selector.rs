@@ -3,7 +3,7 @@ use crate::{
     mir::{self, build},
     target::{
         amd64::{
-            Backend, EffectiveAddress, Instruction, Intrinsic, Memory, OperandSize,
+            Backend, EffectiveAddress, Instruction, Intrinsic, Memory, OperandSize, Register,
             instruction as instr,
             operands::{Base, Scale},
         },
@@ -250,8 +250,31 @@ impl mir::InstructionSelector<Backend> for InstructionSelector {
         ctx: &mut build::FunctionCtx<'_, Backend>,
         block: lir::BlockId,
     ) {
-        // TODO: terminator selection
-        let _ = ctx;
-        let _ = block;
+        match ctx.lir_func.terminator(block) {
+            lir::Terminator::Return(values) => {
+                let vregs: Vec<_> = values
+                    .iter()
+                    .map(|&value| ctx.value_vregs(value)[0])
+                    .collect();
+                let regs: Vec<_> = ctx.decls.funcs[ctx.lir_func.idx]
+                    .sig
+                    .returns
+                    .iter()
+                    .filter_map(|value| match value.kind {
+                        lir::signature::ValueKind::IndirectReturn(reg)
+                        | lir::signature::ValueKind::Register { reg, .. } => Some(reg),
+                        _ => None,
+                    })
+                    .map(Register::from)
+                    .collect();
+
+                assert_eq!(vregs.len(), regs.len());
+
+                let values: Vec<_> = vregs.into_iter().zip(regs).collect();
+
+                ctx.mir_func_cursor
+                    .insert_instr(Instruction::Return(values.into_boxed_slice()));
+            }
+        }
     }
 }

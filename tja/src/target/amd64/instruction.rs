@@ -13,6 +13,7 @@ include!(concat!(env!("OUT_DIR"), "/amd64/instruction.rs"));
 
 pub(crate) enum Instruction {
     Params(Box<[(VregIdx, amd64::Register)]>),
+    Return(Box<[(VregIdx, amd64::Register)]>),
     ResizeRegister {
         dest: Register,
         reg: Register,
@@ -27,6 +28,7 @@ impl mir::Instruction for Instruction {
     fn name(&self) -> &'static str {
         match self {
             Self::Params(_) => "params",
+            Self::Return(_) => "ret",
             Self::ResizeRegister { .. } => "resize_reg",
             Self::Target(instr) => instr.name(),
         }
@@ -40,6 +42,13 @@ impl mir::Instruction for Instruction {
             Self::Params(params) => {
                 for &(vreg, _) in params {
                     f.def(vreg.into())?;
+                }
+
+                Ok(())
+            }
+            Self::Return(values) => {
+                for &(vreg, _) in values {
+                    f.operand(mir::Register::<I::Register>::from(vreg))?;
                 }
 
                 Ok(())

@@ -8,7 +8,7 @@ use std::collections::HashMap;
 pub(crate) struct FunctionCtx<'a, I: Isa> {
     pub(crate) mir_func_cursor: FunctionCursor<'a, I>,
     pub(crate) lir_func: &'a lir::Function,
-    decls: &'a Declarations,
+    pub(crate) decls: &'a Declarations,
 
     vregs: HashMap<Value, SmallVec<[VregIdx; 1]>>,
 }
