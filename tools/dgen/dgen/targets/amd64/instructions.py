@@ -10,16 +10,16 @@ from .operands import *
 
 
 Instruction("mov_rr8", "mov", [w(GPR8), r(GPR8)])
-Instruction("mov_mr8", "mov", [MEM8, w(GPR8)])
+Instruction("mov_mr8", "mov", [MEM8, r(GPR8)])
 
 Instruction("mov_rr16", "mov", [w(GPR16), r(GPR16)])
-Instruction("mov_mr16", "mov", [MEM16, w(GPR16)])
+Instruction("mov_mr16", "mov", [MEM16, r(GPR16)])
 
 Instruction("mov_rr32", "mov", [w(GPR32), r(GPR32)])
-Instruction("mov_mr32", "mov", [MEM32, w(GPR32)])
+Instruction("mov_mr32", "mov", [MEM32, r(GPR32)])
 
 Instruction("mov_rr64", "mov", [w(GPR64), r(GPR64)])
-Instruction("mov_mr64", "mov", [MEM64, w(GPR64)])
+Instruction("mov_mr64", "mov", [MEM64, r(GPR64)])
 
 Instruction("mov_rm8", "mov", [w(GPR8), MEM8])
 Instruction("mov_rm16", "mov", [w(GPR16), MEM16])
