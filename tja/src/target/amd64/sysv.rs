@@ -212,7 +212,7 @@ impl CallingConv {
 
             if ty == lir::Ty::PTR {
                 assert_eq!(eightbyte.used, 0);
-                assert_eq!(eightbyte.is_ptr, false);
+                assert!(!eightbyte.is_ptr);
 
                 eightbyte.is_ptr = true;
             }
@@ -259,10 +259,10 @@ impl CallingConvention for CallingConv {
                         kind: lir::signature::ValueKind::IndirectReturn(reg.into()),
                     });
 
-                    return vec![lir::signature::Value {
+                    vec![lir::signature::Value {
                         ty: lir::Ty::PTR,
                         kind: lir::signature::ValueKind::IndirectReturn(Register::RAX.into()),
-                    }];
+                    }]
                 } else {
                     let tys = Self::eightbyte_tys(ty, ty_storage, abi);
 
