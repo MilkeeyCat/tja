@@ -96,11 +96,11 @@ def generate_register(buf: TextIOWrapper):
     writer.indent()
     writer.writeln("fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {")
     writer.indent()
-    writer.writeln("match self {")
+    writer.writeln("match *self {")
     writer.indent()
 
     for i, reg in enumerate(REGISTERS):
-        writer.writeln(f'&Self::{reg.name.upper()} => write!(f, "{reg.name}"),')
+        writer.writeln(f'Self::{reg.name.upper()} => write!(f, "{reg.name}"),')
 
     writer.writeln(f"_ => unreachable!(),")
 
