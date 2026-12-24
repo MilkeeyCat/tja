@@ -59,7 +59,7 @@ impl Isa for Backend {
     }
 
     fn gen_params(cursor: &mut FunctionCursor<'_, Self>, params: Vec<(VregIdx, Self::Register)>) {
-        cursor.insert_instr(Instruction::Params(params.into_boxed_slice()));
+        cursor.insert_instr(Instruction::params(params));
     }
 
     fn gen_load_stack_addr(cursor: &mut FunctionCursor<'_, Self>, dest: VregIdx, offset: usize) {

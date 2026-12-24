@@ -270,10 +270,9 @@ impl mir::InstructionSelector<Backend> for InstructionSelector {
 
                 assert_eq!(vregs.len(), regs.len());
 
-                let values: Vec<_> = vregs.into_iter().zip(regs).collect();
+                let rets: Vec<_> = vregs.into_iter().zip(regs).collect();
 
-                ctx.mir_func_cursor
-                    .insert_instr(Instruction::Return(values.into_boxed_slice()));
+                ctx.mir_func_cursor.insert_instr(Instruction::ret(rets));
             }
         }
     }

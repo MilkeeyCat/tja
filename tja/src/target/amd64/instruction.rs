@@ -12,14 +12,33 @@ type Register = mir::Register<amd64::Register>;
 include!(concat!(env!("OUT_DIR"), "/amd64/instruction.rs"));
 
 pub(crate) enum Instruction {
-    Params(Box<[(VregIdx, amd64::Register)]>),
-    Return(Box<[(VregIdx, amd64::Register)]>),
+    Params(Box<[(Register, amd64::Register)]>),
+    Return(Box<[(Register, amd64::Register)]>),
     ResizeRegister {
         dest: Register,
         reg: Register,
         size: OperandSize,
     },
     Target(TargetInstruction),
+}
+
+impl Instruction {
+    pub(super) fn params(params: Vec<(VregIdx, amd64::Register)>) -> Self {
+        Self::Params(
+            params
+                .into_iter()
+                .map(|(vreg, preg)| (vreg.into(), preg))
+                .collect(),
+        )
+    }
+
+    pub(super) fn ret(rets: Vec<(VregIdx, amd64::Register)>) -> Self {
+        Self::Return(
+            rets.into_iter()
+                .map(|(vreg, preg)| (vreg.into(), preg))
+                .collect(),
+        )
+    }
 }
 
 impl mir::Instruction for Instruction {
@@ -40,15 +59,15 @@ impl mir::Instruction for Instruction {
     ) -> fmt::Result {
         match self {
             Self::Params(params) => {
-                for &(vreg, _) in params {
-                    f.def(vreg.into())?;
+                for &(reg, _) in params {
+                    f.def(reg)?;
                 }
 
                 Ok(())
             }
-            Self::Return(values) => {
-                for &(vreg, _) in values {
-                    f.operand(mir::Register::<I::Register>::from(vreg))?;
+            Self::Return(rets) => {
+                for &(reg, _) in rets {
+                    f.operand(reg)?;
                 }
 
                 Ok(())
