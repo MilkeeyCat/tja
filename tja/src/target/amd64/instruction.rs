@@ -1,5 +1,8 @@
 use crate::{
-    mir::{self, BlockId, Isa, VregIdx, instruction::OperandFormatter},
+    mir::{
+        self, BlockId, Isa, VregIdx,
+        instruction::{BlockCall, OperandFormatter},
+    },
     target::amd64::{
         self, EffectiveAddress, Immediate, Memory, OperandSize,
         operands::{DisplayEffectiveAddress, DisplayMemory},
@@ -79,5 +82,9 @@ impl mir::Instruction for Instruction {
             }
             Self::Target(instr) => instr.fmt_operands(f),
         }
+    }
+
+    fn branch_block_calls(&self) -> Vec<BlockCall<Self::Register>> {
+        Vec::new()
     }
 }

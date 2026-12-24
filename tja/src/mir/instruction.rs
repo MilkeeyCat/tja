@@ -1,9 +1,14 @@
 use crate::{
     lir::module::Declarations,
-    mir::{Function, Isa, PhysicalRegister, Register},
+    mir::{BlockId, Function, Isa, PhysicalRegister, Register},
 };
 use slotmap::new_key_type;
 use std::fmt::{self, Write};
+
+pub(crate) struct BlockCall<PR: PhysicalRegister> {
+    pub(crate) block: BlockId,
+    pub(crate) args: Vec<Register<PR>>,
+}
 
 new_key_type! {
     pub(crate) struct InstructionId;
@@ -18,6 +23,15 @@ pub(crate) trait Instruction {
         &self,
         f: &mut OperandFormatter<'_, I>,
     ) -> fmt::Result;
+
+    fn branch_block_calls(&self) -> Vec<BlockCall<Self::Register>>;
+
+    fn branch_succs(&self) -> Vec<BlockId> {
+        self.branch_block_calls()
+            .into_iter()
+            .map(|call| call.block)
+            .collect()
+    }
 }
 
 pub(crate) struct InstructionsIter<'a, I: Isa> {
