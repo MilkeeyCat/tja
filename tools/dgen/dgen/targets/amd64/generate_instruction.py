@@ -24,7 +24,7 @@ def generate_instruction(buf: TextIOWrapper):
 
     writer.dedent()
     writer.writeln("}")
-    writer.writeln("")
+    writer.writeln()
     writer.writeln("impl TargetInstruction {")
     writer.indent()
     writer.writeln("fn name(&self) -> &'static str {")
@@ -39,7 +39,7 @@ def generate_instruction(buf: TextIOWrapper):
     writer.writeln("}")
     writer.dedent()
     writer.writeln("}")
-    writer.writeln("")
+    writer.writeln()
     writer.writeln(
         "fn fmt_operands<I: Isa<Register = amd64::Register>>(&self, f: &mut OperandFormatter<'_, I>) -> fmt::Result {"
     )
@@ -62,13 +62,13 @@ def generate_instruction(buf: TextIOWrapper):
 
     writer.dedent()
     writer.writeln("};")
-    writer.writeln("")
+    writer.writeln()
     writer.writeln("Ok(())")
     writer.dedent()
     writer.writeln("}")
     writer.dedent()
     writer.writeln("}")
-    writer.writeln("")
+    writer.writeln()
 
     generate_instructions(writer)
 
@@ -88,7 +88,7 @@ def generate_instructions(writer: Writer):
 
         writer.dedent()
         writer.writeln("}")
-        writer.writeln("")
+        writer.writeln()
         writer.writeln('#[allow(dead_code, reason="generated code")]')
         writer.writeln(f"impl {instr.name} {{")
         writer.indent()
@@ -111,7 +111,7 @@ def generate_instructions(writer: Writer):
         writer.writeln("}")
         writer.dedent()
         writer.writeln("}")
-        writer.writeln("")
+        writer.writeln()
 
         writer.writeln(f"impl From<{instr.name}> for Instruction {{")
         writer.indent()
@@ -122,4 +122,4 @@ def generate_instructions(writer: Writer):
         writer.writeln("}")
         writer.dedent()
         writer.writeln("}")
-        writer.writeln("")
+        writer.writeln()

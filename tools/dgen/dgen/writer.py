@@ -18,5 +18,5 @@ class Writer:
     def write(self, s: str):
         self.buf.write(" " * self.level * 4 + s)
 
-    def writeln(self, s: str):
+    def writeln(self, s: str = ""):
         self.write(s + "\n")

@@ -16,7 +16,7 @@ def generate_register_class(buf: TextIOWrapper):
 
     writer.dedent()
     writer.writeln("}")
-    writer.writeln("")
+    writer.writeln()
     writer.writeln("impl fmt::Display for RegisterClass {")
     writer.indent()
     writer.writeln("fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {")

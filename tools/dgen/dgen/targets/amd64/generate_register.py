@@ -15,7 +15,7 @@ def generate_register(buf: TextIOWrapper):
     for i, reg in enumerate(REGISTERS):
         writer.writeln(f"pub(super) const {reg.name.upper()}: Self = Self({i});")
 
-    writer.writeln("")
+    writer.writeln()
     writer.writeln("pub(super) fn resize(self, size: OperandSize) -> Self {")
     writer.indent()
     writer.writeln("match self {")
@@ -67,7 +67,7 @@ def generate_register(buf: TextIOWrapper):
     writer.writeln("}")
     writer.dedent()
     writer.writeln("}")
-    writer.writeln("")
+    writer.writeln()
     writer.writeln("fn class(&self) -> RegisterClass {")
     writer.indent()
     writer.writeln("match *self {")
