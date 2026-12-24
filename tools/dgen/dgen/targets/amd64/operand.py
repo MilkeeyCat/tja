@@ -21,6 +21,12 @@ class MIROperand(ABC):
     def fmt(self, op_name: str) -> tuple[OperandFmtKind, str]:
         pass
 
+    def regalloc_operand(self, _op_name: str) -> str | None:
+        return None
+
+    def rewrite_vregs(self) -> str | None:
+        return None
+
 
 class HwOperand(ABC):
     """Hardware instruction operand.
@@ -62,6 +68,12 @@ class MemoryOperand(MIROperand):
             f"DisplayMemory::new({op_name}, OperandSize::{self.operand_size}, f.decls)",
         )
 
+    def regalloc_operand(self, op_name: str) -> str | None:
+        return f"operands.extend(instr.{op_name}.operands())"
+
+    def rewrite_vregs(self) -> str | None:
+        return "rewrite_vregs(&f)"
+
 
 class EffectiveAddressOperand(MIROperand):
     def type(self) -> str:
@@ -72,6 +84,12 @@ class EffectiveAddressOperand(MIROperand):
             OperandFmtKind.OPERAND,
             f"DisplayEffectiveAddress::new({op_name}, f.decls)",
         )
+
+    def regalloc_operand(self, op_name: str) -> str | None:
+        return f"operands.extend(instr.{op_name}.operands())"
+
+    def rewrite_vregs(self) -> str | None:
+        return "rewrite_vregs(&f)"
 
 
 class BlockOperand(MIROperand):
@@ -108,6 +126,16 @@ class MIRRegisterOperand(MIROperand):
             return OperandFmtKind.DEF, f"*{op_name}"
 
         return OperandFmtKind.OPERAND, f"{op_name}"
+
+    def regalloc_operand(self, op_name: str) -> str | None:
+        variant = "Def" if self.is_def else "Use"
+
+        return f"operands.push(Operand {{reg: instr.{op_name}, kind: OperandKind::{variant}}})"
+
+    def rewrite_vregs(self) -> str | None:
+        variant = "Def" if self.is_def else "Use"
+
+        return f"rewrite_vreg(&f, OperandKind::{variant})"
 
 
 class HwRegisterOperand(HwOperand):

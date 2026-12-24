@@ -1,5 +1,9 @@
 use crate::{
-    FunctionIdx, GlobalVariableIdx, lir::module::Declarations, mir, target::amd64::Register,
+    FunctionIdx, GlobalVariableIdx,
+    ir::OperandKind,
+    lir::module::Declarations,
+    mir::{self, VregIdx, regalloc::Operand},
+    target::amd64::Register,
 };
 use derive_more::{Display, From};
 use std::fmt;
@@ -40,6 +44,16 @@ impl From<crate::Immediate> for Immediate {
 
 #[derive(Debug)]
 pub(super) struct Memory(pub(super) EffectiveAddress);
+
+impl Memory {
+    pub(super) fn operands(&self) -> Vec<Operand<Register>> {
+        self.0.operands()
+    }
+
+    pub(super) fn rewrite_vregs(&mut self, f: impl Fn(VregIdx, OperandKind) -> Register) {
+        self.0.rewrite_vregs(f);
+    }
+}
 
 pub(super) struct DisplayMemory<'a> {
     mem: &'a Memory,
@@ -97,6 +111,38 @@ pub(super) struct EffectiveAddress {
     pub(super) index: Option<mir::Register<Register>>,
     pub(super) scale: Scale,
     pub(super) displacement: Option<isize>,
+}
+
+impl EffectiveAddress {
+    pub(super) fn operands(&self) -> Vec<Operand<Register>> {
+        let mut operands = Vec::new();
+
+        if let Base::Register(reg) = self.base {
+            operands.push(Operand {
+                reg,
+                kind: OperandKind::Use,
+            });
+        }
+
+        if let Some(reg) = self.index {
+            operands.push(Operand {
+                reg,
+                kind: OperandKind::Use,
+            });
+        }
+
+        operands
+    }
+
+    pub(super) fn rewrite_vregs(&mut self, f: impl Fn(VregIdx, OperandKind) -> Register) {
+        if let Base::Register(reg) = &mut self.base {
+            reg.rewrite_vreg(&f, OperandKind::Use);
+        }
+
+        if let Some(reg) = &mut self.index {
+            reg.rewrite_vreg(&f, OperandKind::Use);
+        }
+    }
 }
 
 pub(super) struct DisplayEffectiveAddress<'a> {

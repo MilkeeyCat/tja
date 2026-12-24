@@ -14,6 +14,22 @@ def generate_register_class(buf: TextIOWrapper):
     for i, reg_class in enumerate(REGISTER_CLASSES):
         writer.writeln(f"pub(super) const {reg_class.name.upper()}: Self = Self({i});")
 
+    writer.writeln()
+    writer.writeln("pub(super) fn allocatable_regs(&self) -> &'static [Register] {")
+    writer.indent()
+    writer.writeln("match *self {")
+    writer.indent()
+
+    for i, reg_class in enumerate(REGISTER_CLASSES):
+        regs = [f"Register::{reg.name.upper()}" for reg in reg_class.registers]
+
+        writer.writeln(f"Self::{reg_class.name.upper()} => &[{', '.join(regs)}],")
+
+    writer.writeln("_ => unreachable!(),")
+    writer.dedent()
+    writer.writeln("}")
+    writer.dedent()
+    writer.writeln("}")
     writer.dedent()
     writer.writeln("}")
     writer.writeln()

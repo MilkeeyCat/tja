@@ -4,6 +4,7 @@ mod compile;
 mod function;
 pub(super) mod instruction;
 mod module;
+pub(crate) mod regalloc;
 mod register;
 mod vreg;
 
@@ -21,7 +22,11 @@ pub(crate) use vreg::{VregIdx, Vregs};
 use crate::lir::{self, Ty};
 use smallvec::SmallVec;
 
-pub(crate) trait RegisterClass: Copy + std::fmt::Display {}
+pub(crate) trait RegisterClass: Copy + std::fmt::Display {
+    type Register: PhysicalRegister;
+
+    fn allocatable_regs(&self) -> &'static [Self::Register];
+}
 
 pub(crate) trait InstructionSelector<I: Isa>: Default {
     fn select_instr(&mut self, ctx: &mut build::FunctionCtx<'_, I>, instr: lir::InstructionId);
@@ -33,7 +38,7 @@ pub(crate) trait Isa: Sized {
     type Instruction: Instruction<Register = Self::Register>;
     type InstructionSelector: InstructionSelector<Self>;
     type Register: PhysicalRegister<Class = Self::RegisterClass>;
-    type RegisterClass: RegisterClass;
+    type RegisterClass: RegisterClass<Register = Self::Register>;
 
     fn reg_classes_for_ty(ty: Ty) -> SmallVec<[Self::RegisterClass; 1]>;
 

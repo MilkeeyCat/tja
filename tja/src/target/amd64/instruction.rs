@@ -1,7 +1,9 @@
 use crate::{
+    ir::OperandKind,
     mir::{
         self, BlockId, Isa, VregIdx,
         instruction::{BlockCall, OperandFormatter},
+        regalloc::Operand,
     },
     target::amd64::{
         self, EffectiveAddress, Immediate, Memory, OperandSize,
@@ -86,5 +88,57 @@ impl mir::Instruction for Instruction {
 
     fn branch_block_calls(&self) -> Vec<BlockCall<Self::Register>> {
         Vec::new()
+    }
+
+    fn operands(&self) -> Vec<Operand<Self::Register>> {
+        match self {
+            Self::Params(params) => params
+                .iter()
+                .map(|&(reg, _)| Operand {
+                    reg,
+                    kind: OperandKind::Def,
+                })
+                .collect(),
+            Self::Return(rets) => rets
+                .iter()
+                .map(|&(reg, _)| Operand {
+                    reg,
+                    kind: OperandKind::Use,
+                })
+                .collect(),
+            &Self::ResizeRegister { dest, reg, .. } => {
+                vec![
+                    Operand {
+                        reg: dest,
+                        kind: OperandKind::Def,
+                    },
+                    Operand {
+                        reg,
+                        kind: OperandKind::Use,
+                    },
+                ]
+            }
+            Self::Target(instr) => instr.operands(),
+        }
+    }
+
+    fn rewrite_vregs(&mut self, f: impl Fn(VregIdx, OperandKind) -> Self::Register) {
+        match self {
+            Self::Params(params) => {
+                for (reg, _) in params {
+                    reg.rewrite_vreg(&f, OperandKind::Def);
+                }
+            }
+            Self::Return(rets) => {
+                for (reg, _) in rets {
+                    reg.rewrite_vreg(&f, OperandKind::Use);
+                }
+            }
+            Self::ResizeRegister { dest, reg, .. } => {
+                dest.rewrite_vreg(&f, OperandKind::Def);
+                reg.rewrite_vreg(&f, OperandKind::Use);
+            }
+            Self::Target(instr) => instr.rewrite_vregs(f),
+        }
     }
 }

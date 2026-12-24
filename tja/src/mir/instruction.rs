@@ -1,6 +1,7 @@
 use crate::{
+    ir::OperandKind,
     lir::module::Declarations,
-    mir::{BlockId, Function, Isa, PhysicalRegister, Register},
+    mir::{BlockId, Function, Isa, PhysicalRegister, Register, VregIdx, regalloc::Operand},
 };
 use slotmap::new_key_type;
 use std::fmt::{self, Write};
@@ -32,6 +33,10 @@ pub(crate) trait Instruction {
             .map(|call| call.block)
             .collect()
     }
+
+    fn operands(&self) -> Vec<Operand<Self::Register>>;
+
+    fn rewrite_vregs(&mut self, f: impl Fn(VregIdx, OperandKind) -> Self::Register);
 }
 
 pub(crate) struct InstructionsIter<'a, I: Isa> {

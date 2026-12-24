@@ -66,6 +66,59 @@ def generate_instruction(buf: TextIOWrapper):
     writer.writeln("Ok(())")
     writer.dedent()
     writer.writeln("}")
+    writer.writeln()
+    writer.writeln("fn operands(&self) -> Vec<Operand<amd64::Register>> {")
+    writer.indent()
+    writer.writeln("let mut operands = Vec::new();")
+    writer.writeln()
+    writer.writeln("match self {")
+    writer.indent()
+
+    for instr in INSTRUCTIONS:
+        writer.writeln(f"Self::{instr.name}(instr) => {{")
+        writer.indent()
+
+        for idx, op in enumerate(instr.operands):
+            ra_op = op.regalloc_operand(f"op{idx}")
+
+            if ra_op is not None:
+                writer.writeln(f"{ra_op};")
+
+        writer.dedent()
+        writer.writeln("}")
+
+    writer.dedent()
+    writer.writeln("}")
+    writer.writeln()
+    writer.writeln("operands")
+    writer.dedent()
+    writer.writeln("}")
+    writer.writeln()
+    writer.writeln('#[allow(unused_variables, reason = "generated code")]')
+    writer.writeln(
+        "fn rewrite_vregs(&mut self, f: impl Fn(VregIdx, OperandKind) -> amd64::Register) {"
+    )
+    writer.indent()
+    writer.writeln("match self {")
+    writer.indent()
+
+    for instr in INSTRUCTIONS:
+        writer.writeln(f"Self::{instr.name}(instr) => {{")
+        writer.indent()
+
+        for idx, op in enumerate(instr.operands):
+            rewrite = op.rewrite_vregs()
+
+            if rewrite is not None:
+                writer.writeln(f"instr.op{idx}.{rewrite};")
+
+        writer.dedent()
+        writer.writeln("}")
+
+    writer.dedent()
+    writer.writeln("}")
+    writer.dedent()
+    writer.writeln("}")
     writer.dedent()
     writer.writeln("}")
     writer.writeln()

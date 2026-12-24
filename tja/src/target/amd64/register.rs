@@ -7,7 +7,7 @@ use crate::{
 };
 use std::fmt;
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct Register(u8);
 
 impl From<Register> for target::Register {

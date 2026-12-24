@@ -1,4 +1,5 @@
 pub mod hir;
+mod ir;
 mod lir;
 mod mir;
 pub mod target;

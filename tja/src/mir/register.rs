@@ -1,10 +1,14 @@
 use crate::{
+    ir::OperandKind,
     mir::{Isa, RegisterClass, VregIdx, Vregs},
     target,
 };
 use derive_more::{Display, From};
+use std::{fmt, hash::Hash};
 
-pub(crate) trait PhysicalRegister: From<target::Register> + std::fmt::Display {
+pub(crate) trait PhysicalRegister:
+    From<target::Register> + fmt::Display + fmt::Debug + Copy + PartialEq + Eq + Hash + 'static
+{
     type Class: RegisterClass;
 
     fn class(&self) -> Self::Class;
@@ -12,7 +16,7 @@ pub(crate) trait PhysicalRegister: From<target::Register> + std::fmt::Display {
     fn atoms(&self) -> &'static [RegisterAtom];
 }
 
-#[derive(Debug, Clone, Copy, From, Display)]
+#[derive(Debug, Clone, Copy, From, PartialEq, Eq, Hash, Display)]
 pub(crate) enum Register<PR: PhysicalRegister> {
     #[display("${}", _0)]
     Physical(PR),
@@ -20,6 +24,13 @@ pub(crate) enum Register<PR: PhysicalRegister> {
 }
 
 impl<PR: PhysicalRegister> Register<PR> {
+    pub(crate) fn as_virtual(&self) -> Option<VregIdx> {
+        match self {
+            &Self::Virtual(vreg) => Some(vreg),
+            _ => None,
+        }
+    }
+
     pub(crate) fn class(
         &self,
         vregs: &Vregs<impl Isa<Register = PR, RegisterClass = PR::Class>>,
@@ -27,6 +38,16 @@ impl<PR: PhysicalRegister> Register<PR> {
         match self {
             Register::Physical(reg) => reg.class(),
             &Register::Virtual(vreg) => vregs.get(vreg).reg_class,
+        }
+    }
+
+    pub(crate) fn rewrite_vreg(
+        &mut self,
+        f: impl Fn(VregIdx, OperandKind) -> PR,
+        kind: OperandKind,
+    ) {
+        if let &mut Self::Virtual(vreg) = self {
+            *self = Self::Physical(f(vreg, kind));
         }
     }
 }

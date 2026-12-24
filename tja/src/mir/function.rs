@@ -130,7 +130,7 @@ impl<I: Isa> Function<I> {
         self.first_block
     }
 
-    fn block(&self, block: BlockId) -> &Block {
+    pub(super) fn block(&self, block: BlockId) -> &Block {
         &self.blocks[block].block
     }
 
@@ -166,14 +166,14 @@ impl<I: Isa> Function<I> {
         self.instrs[instr].next
     }
 
-    fn blocks_iter(&self) -> BlocksIter<'_, I> {
+    pub(super) fn blocks_iter(&self) -> BlocksIter<'_, I> {
         BlocksIter {
             func: self,
             next: self.first_block,
         }
     }
 
-    fn instrs_iter(&self, block: BlockId) -> InstructionsIter<'_, I> {
+    pub(super) fn instrs_iter(&self, block: BlockId) -> InstructionsIter<'_, I> {
         InstructionsIter {
             func: self,
             next: self.first_instr(block),
@@ -186,6 +186,10 @@ impl<I: Isa> Function<I> {
 
     pub(super) fn instr(&self, instr: InstructionId) -> &I::Instruction {
         &self.instrs[instr].instr
+    }
+
+    pub(super) fn instr_mut(&mut self, instr: InstructionId) -> &mut I::Instruction {
+        &mut self.instrs[instr].instr
     }
 
     fn display_instr<'a>(
@@ -291,7 +295,7 @@ impl<'a, I: Isa> FunctionCursor<'a, I> {
         next
     }
 
-    fn next_instr(&mut self) -> Option<InstructionId> {
+    pub(super) fn next_instr(&mut self) -> Option<InstructionId> {
         let next = match self.current_instr() {
             Some(instr) => self.func.next_instr(instr),
             None => self.func.first_instr(self.current_block().unwrap()),

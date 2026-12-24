@@ -9,3 +9,4 @@ tja-macros = { version = "0.1.0", path = "../tja-macros" }
 index_vec = "0.1.4"
 slotmap = "1.1.1"
 smallvec = "1.15.1"
+indexmap = "2.15.0"
