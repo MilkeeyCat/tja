@@ -15,7 +15,7 @@ pub(crate) use function::{Function, FunctionCursor};
 pub(crate) use instruction::Instruction;
 use instruction::InstructionId;
 use module::Module;
-pub(crate) use register::{PhysicalRegister, Register};
+pub(crate) use register::{PhysicalRegister, Register, RegisterAtom};
 pub(crate) use vreg::{VregIdx, Vregs};
 
 use crate::lir::{self, Ty};

@@ -8,6 +8,8 @@ pub(crate) trait PhysicalRegister: From<target::Register> + std::fmt::Display {
     type Class: RegisterClass;
 
     fn class(&self) -> Self::Class;
+
+    fn atoms(&self) -> &'static [RegisterAtom];
 }
 
 #[derive(Debug, Clone, Copy, From, Display)]
@@ -26,5 +28,36 @@ impl<PR: PhysicalRegister> Register<PR> {
             Register::Physical(reg) => reg.class(),
             &Register::Virtual(vreg) => vregs.get(vreg).reg_class,
         }
+    }
+}
+
+/// Register atoms are used for modelling register aliasing.
+///
+/// It's needed for correct register allocation, since many targets provide
+/// differently-sized views into the same hardware register. One atom represents
+/// the smallest independently allocatable part of a hardware register.
+///
+/// # Example
+///
+/// x86-64 has the following set of registers: `rax`, `eax`, `ax`, `ah`, `al`.
+/// All of them refer to the same hardware register. Register allocator must not
+/// allocate `eax` when `rax` is live, therefore they have the following atoms:
+/// - `al` = {AL}
+/// - `ah` = {AH}
+/// - `ax` = {AH, AL}
+/// - `eax` = {AH, AL}
+/// - `rax` = {AH, AL}
+///
+/// A register can be allocated only if all of its atoms are dead. For example,
+/// when `rax` register was previously allocated and now 32-bit register is
+/// needed, `eax` can't be that register because its atoms(AH & AL) are not
+/// dead. On the other hand, nothing stops `ah` and `al` be allocated at the
+/// same time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct RegisterAtom(u8);
+
+impl RegisterAtom {
+    pub(crate) const fn new(atom: u8) -> Self {
+        Self(atom)
     }
 }

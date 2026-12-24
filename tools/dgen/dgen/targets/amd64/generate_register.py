@@ -1,3 +1,4 @@
+from collections.abc import Iterator
 from io import TextIOWrapper
 
 from dgen.register import REGISTERS, Register
@@ -89,9 +90,37 @@ def generate_register(buf: TextIOWrapper):
     writer.writeln("}")
     writer.dedent()
     writer.writeln("}")
+    writer.writeln()
+    writer.writeln("fn atoms(&self) -> &'static [RegisterAtom] {")
+    writer.indent()
+    writer.writeln("match *self {")
+    writer.indent()
+
+    for reg in REGISTERS:
+
+        def leaves(reg: Register) -> Iterator[Register]:
+            if not reg.subregs:
+                yield reg
+            else:
+                for subreg in reg.subregs:
+                    yield from leaves(subreg)
+
+        atoms = [
+            f"atoms::{reg.name.upper()}"
+            for reg in sorted(set(leaves(reg)), key=lambda reg: reg.name)
+        ]
+
+        writer.writeln(f"Self::{reg.name.upper()} => &[{', '.join(atoms)}],")
+
+    writer.writeln(f"_ => unreachable!(),")
+    writer.dedent()
+    writer.writeln("}")
+    writer.dedent()
+    writer.writeln("}")
     writer.dedent()
     writer.writeln("}")
 
+    writer.writeln()
     writer.writeln("impl fmt::Display for Register {")
     writer.indent()
     writer.writeln("fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {")
@@ -108,5 +137,23 @@ def generate_register(buf: TextIOWrapper):
     writer.writeln("}")
     writer.dedent()
     writer.writeln("}")
+    writer.dedent()
+    writer.writeln("}")
+
+    writer.writeln()
+    generate_atoms(writer)
+
+
+def generate_atoms(writer: Writer):
+    writer.writeln("mod atoms {")
+    writer.indent()
+    writer.writeln("use super::RegisterAtom;")
+    writer.writeln()
+
+    for idx, reg in enumerate(filter(lambda reg: not reg.subregs, REGISTERS)):
+        writer.writeln(
+            f"pub(super) const {reg.name.upper()}: RegisterAtom = RegisterAtom::new({idx});"
+        )
+
     writer.dedent()
     writer.writeln("}")

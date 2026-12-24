@@ -1,5 +1,5 @@
 use crate::{
-    mir::PhysicalRegister,
+    mir::{PhysicalRegister, RegisterAtom},
     target::{
         self,
         amd64::{OperandSize, RegisterClass},
@@ -29,5 +29,9 @@ impl PhysicalRegister for Register {
 
     fn class(&self) -> Self::Class {
         self.class()
+    }
+
+    fn atoms(&self) -> &'static [RegisterAtom] {
+        self.atoms()
     }
 }
