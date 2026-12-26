@@ -15,7 +15,7 @@ def generate_instruction(buf: TextIOWrapper):
         '#[allow(non_camel_case_types, reason="easier to read, feels more asm-like")]'
     )
     writer.writeln('#[allow(dead_code, reason="generated code")]')
-    writer.writeln("#[derive(Debug)]")
+    writer.writeln("#[derive(Debug, From)]")
     writer.writeln("pub(crate) enum TargetInstruction {")
     writer.indent()
 
@@ -34,6 +34,19 @@ def generate_instruction(buf: TextIOWrapper):
 
     for instr in INSTRUCTIONS:
         writer.writeln(f'Self::{instr.name}(_) => "{instr.name}",')
+
+    writer.dedent()
+    writer.writeln("}")
+    writer.dedent()
+    writer.writeln("}")
+    writer.writeln()
+    writer.writeln("pub(super) fn mnemonic(&self) -> &'static str {")
+    writer.indent()
+    writer.writeln("match self {")
+    writer.indent()
+
+    for instr in INSTRUCTIONS:
+        writer.writeln(f'Self::{instr.name}(_) => "{instr.mnemonic}",')
 
     writer.dedent()
     writer.writeln("}")
@@ -137,7 +150,7 @@ def generate_instructions(writer: Writer):
         writer.indent()
 
         for idx, operand in enumerate(instr.operands):
-            writer.writeln(f"op{idx}: {operand.type()},")
+            writer.writeln(f"pub(super) op{idx}: {operand.type()},")
 
         writer.dedent()
         writer.writeln("}")

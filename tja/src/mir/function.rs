@@ -166,14 +166,14 @@ impl<I: Isa> Function<I> {
         self.instrs[instr].next
     }
 
-    pub(super) fn blocks_iter(&self) -> BlocksIter<'_, I> {
+    pub(crate) fn blocks_iter(&self) -> BlocksIter<'_, I> {
         BlocksIter {
             func: self,
             next: self.first_block,
         }
     }
 
-    pub(super) fn instrs_iter(&self, block: BlockId) -> InstructionsIter<'_, I> {
+    pub(crate) fn instrs_iter(&self, block: BlockId) -> InstructionsIter<'_, I> {
         InstructionsIter {
             func: self,
             next: self.first_instr(block),
@@ -184,7 +184,7 @@ impl<I: Isa> Function<I> {
         self.instrs[instr].block
     }
 
-    pub(super) fn instr(&self, instr: InstructionId) -> &I::Instruction {
+    pub(crate) fn instr(&self, instr: InstructionId) -> &I::Instruction {
         &self.instrs[instr].instr
     }
 

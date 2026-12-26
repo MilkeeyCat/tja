@@ -27,6 +27,9 @@ class MIROperand(ABC):
     def rewrite_vregs(self) -> str | None:
         return None
 
+    def asm(self, _op_name: str) -> str | None:
+        pass
+
 
 class HwOperand(ABC):
     """Hardware instruction operand.
@@ -49,6 +52,9 @@ class ImmediateOperand(MIROperand):
 
     def fmt(self, op_name: str) -> tuple[OperandFmtKind, str]:
         return OperandFmtKind.OPERAND, op_name
+
+    def asm(self, op_name: str) -> str | None:
+        return f'write!(self.out, "{{}}", {op_name})'
 
 
 class MemoryOperand(MIROperand):
@@ -74,6 +80,9 @@ class MemoryOperand(MIROperand):
     def rewrite_vregs(self) -> str | None:
         return "rewrite_vregs(&f)"
 
+    def asm(self, op_name: str) -> str | None:
+        return f"self.emit_memory(&{op_name}, OperandSize::{self.operand_size})"
+
 
 class EffectiveAddressOperand(MIROperand):
     def type(self) -> str:
@@ -91,6 +100,9 @@ class EffectiveAddressOperand(MIROperand):
     def rewrite_vregs(self) -> str | None:
         return "rewrite_vregs(&f)"
 
+    def asm(self, op_name: str) -> str | None:
+        return f"self.emit_address(&{op_name})"
+
 
 class BlockOperand(MIROperand):
     def type(self) -> str:
@@ -98,6 +110,9 @@ class BlockOperand(MIROperand):
 
     def fmt(self, op_name: str) -> tuple[OperandFmtKind, str]:
         return OperandFmtKind.OPERAND, '"TODO"'
+
+    def asm(self, _op_name: str) -> str | None:
+        return 'write!(self.out, "TODO")'
 
 
 class AccessType(IntFlag):
@@ -137,6 +152,12 @@ class MIRRegisterOperand(MIROperand):
 
         return f"rewrite_vreg(&f, OperandKind::{variant})"
 
+    def asm(self, op_name: str) -> str | None:
+        if self.is_implicit:
+            return None
+
+        return f"self.emit_reg({op_name})"
+
 
 class HwRegisterOperand(HwOperand):
     reg_or_rc: Register | RegisterClass
@@ -163,11 +184,13 @@ class HwRegisterOperand(HwOperand):
             )
 
         if self.access_type & AccessType.Read:
+            is_implicit = AccessType.Write in self.access_type or self.is_implicit
+
             ops.append(
                 MIRRegisterOperand(
                     self.reg_or_rc,
                     False,
-                    self.is_implicit,
+                    is_implicit,
                 )
             )
 

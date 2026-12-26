@@ -15,11 +15,14 @@ pub(crate) use compile::compile;
 pub(crate) use function::{Function, FunctionCursor};
 pub(crate) use instruction::Instruction;
 use instruction::InstructionId;
-use module::Module;
+pub(crate) use module::Module;
 pub(crate) use register::{PhysicalRegister, Register, RegisterAtom};
 pub(crate) use vreg::{VregIdx, Vregs};
 
-use crate::lir::{self, Ty};
+use crate::{
+    asm,
+    lir::{self, Ty},
+};
 use smallvec::SmallVec;
 
 pub(crate) trait RegisterClass: Copy + std::fmt::Display {
@@ -39,6 +42,7 @@ pub(crate) trait Isa: Sized {
     type InstructionSelector: InstructionSelector<Self>;
     type Register: PhysicalRegister<Class = Self::RegisterClass>;
     type RegisterClass: RegisterClass<Register = Self::Register>;
+    type AsmEmitter<'a>: asm::Emitter<'a, Self>;
 
     fn reg_classes_for_ty(ty: Ty) -> SmallVec<[Self::RegisterClass; 1]>;
 

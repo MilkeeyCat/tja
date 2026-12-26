@@ -6,7 +6,7 @@ use crate::{
         self, Abi, InternalTarget,
         amd64::{
             EffectiveAddress, Instruction, InstructionSelector, Register, RegisterClass, SysvAbi,
-            instruction as instr,
+            asm, instruction as instr,
             operands::{Base, Scale},
         },
     },
@@ -46,6 +46,7 @@ impl Isa for Backend {
     type InstructionSelector = InstructionSelector;
     type Register = Register;
     type RegisterClass = RegisterClass;
+    type AsmEmitter<'a> = asm::Emitter<'a>;
 
     fn reg_classes_for_ty(ty: Ty) -> SmallVec<[Self::RegisterClass; 1]> {
         [match ty {

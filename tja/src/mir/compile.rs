@@ -1,5 +1,5 @@
 use crate::{
-    lir,
+    asm, lir,
     mir::{self, Isa, regalloc},
 };
 
@@ -9,4 +9,6 @@ pub(crate) fn compile<I: Isa>(module: lir::Module) {
     for func in module.funcs.values_mut() {
         regalloc::run(func);
     }
+
+    asm::emit(&module).unwrap();
 }

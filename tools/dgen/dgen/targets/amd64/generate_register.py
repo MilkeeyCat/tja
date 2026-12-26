@@ -17,6 +17,29 @@ def generate_register(buf: TextIOWrapper):
         writer.writeln(f"pub(super) const {reg.name.upper()}: Self = Self({i});")
 
     writer.writeln()
+    writer.writeln("pub(super) fn size(&self) -> OperandSize {")
+    writer.indent()
+    writer.writeln("match *self {")
+    writer.indent()
+
+    for reg in REGISTERS:
+        bits_to_size = {
+            8: "Byte",
+            16: "Word",
+            32: "Dword",
+            64: "Qword",
+        }
+
+        writer.writeln(
+            f"Self::{reg.name.upper()} => OperandSize::{bits_to_size[reg.bits]},"
+        )
+
+    writer.writeln(f"_ => unreachable!(),")
+    writer.dedent()
+    writer.writeln("}")
+    writer.dedent()
+    writer.writeln("}")
+    writer.writeln()
     writer.writeln("pub(super) fn resize(self, size: OperandSize) -> Self {")
     writer.indent()
     writer.writeln("match self {")

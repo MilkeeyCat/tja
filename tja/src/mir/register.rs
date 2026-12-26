@@ -31,6 +31,13 @@ impl<PR: PhysicalRegister> Register<PR> {
         }
     }
 
+    pub(crate) fn as_physical(&self) -> Option<PR> {
+        match self {
+            &Self::Physical(preg) => Some(preg),
+            _ => None,
+        }
+    }
+
     pub(crate) fn class(
         &self,
         vregs: &Vregs<impl Isa<Register = PR, RegisterClass = PR::Class>>,

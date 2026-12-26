@@ -10,6 +10,7 @@ use crate::{
         operands::{DisplayEffectiveAddress, DisplayMemory},
     },
 };
+use derive_more::From;
 use std::fmt;
 
 type Register = mir::Register<amd64::Register>;

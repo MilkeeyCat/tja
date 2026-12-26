@@ -1,3 +1,4 @@
+mod asm;
 mod backend;
 mod instruction;
 mod instruction_selector;

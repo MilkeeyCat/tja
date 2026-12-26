@@ -6,9 +6,9 @@ use crate::{
 use std::{collections::HashMap, fmt};
 
 pub(crate) struct Module<I: Isa> {
-    pub(super) decls: Declarations,
+    pub(crate) decls: Declarations,
     global_vars: HashMap<GlobalVariableIdx, GlobalVariable>,
-    pub(super) funcs: HashMap<FunctionIdx, Function<I>>,
+    pub(crate) funcs: HashMap<FunctionIdx, Function<I>>,
 }
 
 impl<I: Isa> Module<I> {

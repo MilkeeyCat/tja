@@ -1,3 +1,4 @@
+mod asm;
 pub mod hir;
 mod ir;
 mod lir;
