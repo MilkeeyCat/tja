@@ -20,11 +20,7 @@ include!(concat!(env!("OUT_DIR"), "/amd64/instruction.rs"));
 pub(crate) enum Instruction {
     Params(Box<[(Register, amd64::Register)]>),
     Return(Box<[(Register, amd64::Register)]>),
-    ResizeRegister {
-        dest: Register,
-        reg: Register,
-        size: OperandSize,
-    },
+    ResizeRegister { dest: Register, src: Register },
     Target(TargetInstruction),
 }
 
@@ -78,10 +74,9 @@ impl mir::Instruction for Instruction {
 
                 Ok(())
             }
-            &Self::ResizeRegister { dest, reg, size } => {
+            &Self::ResizeRegister { dest, src } => {
                 f.def(dest)?;
-                f.operand(reg)?;
-                f.operand(size)
+                f.operand(src)
             }
             Self::Target(instr) => instr.fmt_operands(f),
         }
@@ -107,14 +102,14 @@ impl mir::Instruction for Instruction {
                     kind: OperandKind::Use,
                 })
                 .collect(),
-            &Self::ResizeRegister { dest, reg, .. } => {
+            &Self::ResizeRegister { dest, src } => {
                 vec![
                     Operand {
                         reg: dest,
                         kind: OperandKind::Def,
                     },
                     Operand {
-                        reg,
+                        reg: src,
                         kind: OperandKind::Use,
                     },
                 ]
@@ -135,9 +130,9 @@ impl mir::Instruction for Instruction {
                     reg.rewrite_vreg(&f, OperandKind::Use);
                 }
             }
-            Self::ResizeRegister { dest, reg, .. } => {
+            Self::ResizeRegister { dest, src } => {
                 dest.rewrite_vreg(&f, OperandKind::Def);
-                reg.rewrite_vreg(&f, OperandKind::Use);
+                src.rewrite_vreg(&f, OperandKind::Use);
             }
             Self::Target(instr) => instr.rewrite_vregs(f),
         }

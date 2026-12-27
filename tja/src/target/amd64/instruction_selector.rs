@@ -3,7 +3,7 @@ use crate::{
     mir::{self, build},
     target::{
         amd64::{
-            Backend, EffectiveAddress, Instruction, Intrinsic, Memory, OperandSize, Register,
+            Backend, EffectiveAddress, Instruction, Intrinsic, Memory, Register,
             instruction as instr,
             operands::{Base, Scale},
         },
@@ -141,8 +141,7 @@ impl mir::InstructionSelector<Backend> for InstructionSelector {
 
                         Instruction::ResizeRegister {
                             dest: dest.into(),
-                            reg: tmp.into(),
-                            size: OperandSize::Qword,
+                            src: tmp.into(),
                         }
                     }
                     _ => unreachable!(),
@@ -154,19 +153,11 @@ impl mir::InstructionSelector<Backend> for InstructionSelector {
                 let value = ctx.value_vregs(value)[0];
                 let result = ctx.lir_func.instr_results(instr)[0];
                 let dest = ctx.value_vregs(result)[0];
-                let size = match result.ty() {
-                    lir::Ty::I8 => OperandSize::Byte,
-                    lir::Ty::I16 => OperandSize::Word,
-                    lir::Ty::I32 => OperandSize::Dword,
-                    lir::Ty::I64 => OperandSize::Qword,
-                    _ => unreachable!(),
-                };
 
                 ctx.mir_func_cursor
                     .insert_instr(Instruction::ResizeRegister {
                         dest: dest.into(),
-                        reg: value.into(),
-                        size: size,
+                        src: value.into(),
                     });
             }
             &lir::Instruction::PtrAdd { ptr, offset } => {
@@ -230,8 +221,7 @@ impl mir::InstructionSelector<Backend> for InstructionSelector {
                         ctx.mir_func_cursor
                             .insert_instr(Instruction::ResizeRegister {
                                 dest: dest.into(),
-                                reg: cleared.into(),
-                                size: OperandSize::Qword,
+                                src: cleared.into(),
                             });
 
                         dest

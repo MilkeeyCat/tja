@@ -98,9 +98,9 @@ impl<'a> asm::Emitter<'a, Backend> for Emitter<'a> {
         match instr {
             Instruction::Params(_) => Ok(()),
             Instruction::Return(_) => self.emit_target_instr(func, &instr::ret::new().into()),
-            &Instruction::ResizeRegister { dest, reg, size: _ } => {
+            &Instruction::ResizeRegister { dest, src } => {
                 let dest = dest.as_physical().unwrap();
-                let src = reg.as_physical().unwrap().resize(dest.size());
+                let src = src.as_physical().unwrap().resize(dest.size());
 
                 if dest != src {
                     let instr = match dest.class() {
