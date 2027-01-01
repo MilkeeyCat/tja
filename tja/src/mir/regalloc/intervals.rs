@@ -79,40 +79,79 @@ impl Liveness {
     }
 }
 
+#[derive(Debug, PartialEq)]
+pub(super) struct LiveRange {
+    pub(super) range: Range<Position>,
+    pub(super) uses: Vec<Use>,
+}
+
+impl LiveRange {
+    fn new(range: Range<Position>) -> Self {
+        Self {
+            range,
+            uses: Vec::new(),
+        }
+    }
+
+    fn split(&mut self, at: Position) -> Self {
+        assert!(self.range.start < at && at < self.range.end);
+
+        let idx = self.uses.partition_point(|u| u.position < at);
+        let other = Self {
+            range: at..self.range.end,
+            uses: self.uses.split_off(idx),
+        };
+
+        self.range.end = at;
+
+        other
+    }
+}
+
 #[derive(Debug, Default, PartialEq)]
-pub(super) struct LiveRanges(Vec<Range<Position>>);
+pub(super) struct LiveRanges(Vec<LiveRange>);
 
 impl LiveRanges {
-    fn add(&mut self, range: Range<Position>) {
+    fn add_range(&mut self, range: Range<Position>) {
         if let Some(first) = self.0.first_mut()
-            && first.start <= range.end
+            && first.range.start <= range.end
         {
-            first.start = cmp::min(first.start, range.start);
-            first.end = cmp::max(first.end, range.end);
+            first.range.start = cmp::min(first.range.start, range.start);
+            first.range.end = cmp::max(first.range.end, range.end);
 
             return;
         }
 
-        self.0.insert(0, range);
+        self.0.insert(0, LiveRange::new(range));
+    }
+
+    fn add_use(&mut self, use_: Use) {
+        let uses = &mut self.0.first_mut().unwrap().uses;
+
+        if !uses.contains(&use_) {
+            uses.insert(0, use_);
+        }
     }
 
     fn set_from(&mut self, block_from: Position, from: Position) {
         match self.0.first_mut() {
-            Some(range) if range.start == block_from => range.start = from,
-            _ => self.0.insert(0, from..from + 1),
+            Some(live_range) if live_range.range.start == block_from => {
+                live_range.range.start = from
+            }
+            _ => self.0.insert(0, LiveRange::new(from..from + 1)),
         }
     }
 
     pub(super) fn start(&self) -> Position {
-        self.0.first().unwrap().start
+        self.0.first().unwrap().range.start
     }
 
     pub(super) fn end(&self) -> Position {
-        self.0.last().unwrap().end
+        self.0.last().unwrap().range.end
     }
 
     pub(super) fn covers(&self, pos: Position) -> bool {
-        self.0.iter().any(|r| r.contains(&pos))
+        self.0.iter().any(|lr| lr.range.contains(&pos))
     }
 
     pub(super) fn intersection(&self, other: &Self) -> Option<Position> {
@@ -120,14 +159,14 @@ impl LiveRanges {
         let mut o = 0;
 
         while s < self.0.len() && o < other.0.len() {
-            let start = cmp::max(self.0[s].start, other.0[o].start);
-            let end = cmp::min(self.0[s].end, other.0[o].end);
+            let start = cmp::max(self.0[s].range.start, other.0[o].range.start);
+            let end = cmp::min(self.0[s].range.end, other.0[o].range.end);
 
             if start < end {
                 return Some(start);
             }
 
-            if self.0[s].end < other.0[o].end {
+            if self.0[s].range.end < other.0[o].range.end {
                 s += 1;
             } else {
                 o += 1;
@@ -138,14 +177,12 @@ impl LiveRanges {
     }
 
     fn split(&mut self, at: Position) -> Self {
-        let idx = self.0.partition_point(|range| range.start < at);
+        let idx = self.0.partition_point(|lr| lr.range.start < at);
         let mut other = self.0.split_off(idx);
         let last = self.0.last_mut().expect("range must not be empty");
 
-        if last.contains(&at) {
-            other.insert(0, at..last.end);
-
-            last.end = at;
+        if last.range.contains(&at) {
+            other.insert(0, last.split(at));
         }
 
         assert!(!other.is_empty());
@@ -154,7 +191,7 @@ impl LiveRanges {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub(super) struct Use {
     pub(super) position: Position,
 }
@@ -163,7 +200,6 @@ pub(super) struct Use {
 pub(super) struct VregInterval<PR: PhysicalRegister> {
     pub(super) vreg: VregIdx,
     pub(super) ranges: LiveRanges,
-    pub(super) uses: Vec<Use>,
     pub(super) allocation: Option<Allocation<PR>>,
 }
 
@@ -172,22 +208,14 @@ impl<PR: PhysicalRegister> VregInterval<PR> {
         Self {
             vreg,
             ranges: LiveRanges::default(),
-            uses: Vec::new(),
             allocation: None,
         }
     }
 
     pub(super) fn split(&mut self, at: Position) -> Self {
-        let uses = {
-            let idx = self.uses.partition_point(|u| u.position < at);
-
-            self.uses.split_off(idx)
-        };
-
         Self {
             vreg: self.vreg,
             ranges: self.ranges.split(at),
-            uses,
             allocation: None,
         }
     }
@@ -212,7 +240,7 @@ impl<PR: PhysicalRegister> Intervals<PR> {
                     .entry(vreg)
                     .or_insert(VregInterval::new(vreg))
                     .ranges
-                    .add(positions.blocks[block].clone());
+                    .add_range(positions.blocks[block].clone());
             }
 
             // TODO: implement `DoubleEndedIterator` for `InstructionsIter`
@@ -248,7 +276,7 @@ impl<PR: PhysicalRegister> Intervals<PR> {
 
                 for op in &ops {
                     if op.kind == OperandKind::Use {
-                        ranges(&mut vregs, op.vreg).add(positions.blocks[block].start..pos);
+                        ranges(&mut vregs, op.vreg).add_range(positions.blocks[block].start..pos);
                     }
                 }
 
@@ -260,9 +288,7 @@ impl<PR: PhysicalRegister> Intervals<PR> {
                         pos - 1
                     };
 
-                    if interval.uses.iter().find(|u| u.position == pos).is_none() {
-                        interval.uses.insert(0, Use { position: pos });
-                    }
+                    interval.ranges.add_use(Use { position: pos });
                 }
             }
 
@@ -336,73 +362,109 @@ mod tests {
             pos(range.start)..pos(range.end)
         }
 
-        fn pos_ranges(ranges: impl IntoIterator<Item = Range<usize>>) -> Vec<Range<Position>> {
-            ranges.into_iter().map(pos_range).collect()
+        fn live_range(range: Range<usize>, uses: impl IntoIterator<Item = Use>) -> LiveRange {
+            LiveRange {
+                range: pos_range(range),
+                uses: uses.into_iter().collect(),
+            }
         }
 
-        impl LiveRanges {
-            fn new(ranges: impl IntoIterator<Item = Range<usize>>) -> Self {
-                Self(pos_ranges(ranges))
+        fn live_ranges(live_ranges: impl IntoIterator<Item = LiveRange>) -> LiveRanges {
+            LiveRanges(live_ranges.into_iter().collect())
+        }
+
+        fn use_(position: usize) -> Use {
+            Use {
+                position: pos(position),
             }
         }
 
         #[test]
         fn add() {
-            let mut ranges = LiveRanges::new([8..16]);
+            let mut ranges = live_ranges([live_range(8..16, [use_(10)])]);
 
-            ranges.add(pos_range(6..8));
-            assert_eq!(ranges.0, pos_ranges([6..16]));
+            ranges.add_range(pos_range(6..8));
+            assert_eq!(ranges.0, vec![live_range(6..16, [use_(10)])]);
 
-            ranges.add(pos_range(6..10));
-            assert_eq!(ranges.0, pos_ranges([6..16]));
+            ranges.add_range(pos_range(6..10));
+            assert_eq!(ranges.0, vec![live_range(6..16, [use_(10)])]);
 
-            ranges.add(pos_range(2..4));
-            assert_eq!(ranges.0, pos_ranges([2..4, 6..16]));
+            ranges.add_range(pos_range(2..4));
+            assert_eq!(
+                ranges.0,
+                vec![live_range(2..4, []), live_range(6..16, [use_(10)])]
+            );
         }
 
         #[test]
         fn set_from() {
-            let mut ranges = LiveRanges::new([2..16]);
+            let mut ranges = live_ranges([live_range(2..16, [use_(12)])]);
 
             ranges.set_from(pos(2), pos(6));
-            assert_eq!(ranges.0, pos_ranges([6..16]));
+            assert_eq!(ranges.0, vec![live_range(6..16, [use_(12)])]);
 
             ranges.set_from(pos(2), pos(4));
-            assert_eq!(ranges.0, pos_ranges([4..5, 6..16]));
+            assert_eq!(
+                ranges.0,
+                vec![live_range(4..5, []), live_range(6..16, [use_(12)])]
+            );
         }
 
         #[test]
         fn intersection() {
-            let a = LiveRanges::new([2..8, 10..18]);
-            let b = LiveRanges::new([6..12, 14..20]);
+            let a = live_ranges([live_range(2..8, []), live_range(10..18, [])]);
+            let b = live_ranges([live_range(6..12, []), live_range(14..20, [])]);
 
             assert_eq!(a.intersection(&b), Some(pos(6)));
 
-            let a = LiveRanges::new([2..8, 10..18, 24..30]);
-            let b = LiveRanges::new([12..14]);
+            let a = live_ranges([
+                live_range(2..8, []),
+                live_range(10..18, []),
+                live_range(24..30, []),
+            ]);
+            let b = live_ranges([live_range(12..14, [])]);
 
             assert_eq!(a.intersection(&b), Some(pos(12)));
 
-            let a = LiveRanges::new([6..12]);
-            let b = LiveRanges::new([14..20]);
+            let a = live_ranges([live_range(6..12, [])]);
+            let b = live_ranges([live_range(14..20, [])]);
 
             assert_eq!(a.intersection(&b), None);
 
-            let a = LiveRanges::new([2..6]);
-            let b = LiveRanges::new([6..10]);
+            let a = live_ranges([live_range(2..6, [])]);
+            let b = live_ranges([live_range(6..10, [])]);
 
             assert_eq!(a.intersection(&b), None);
         }
 
         #[test]
         fn split() {
-            let mut ranges = LiveRanges::new([0..8, 12..16, 24..40]);
+            let mut ranges = live_ranges([
+                live_range(0..8, [use_(2), use_(6)]),
+                live_range(12..16, [use_(12), use_(14)]),
+                live_range(24..40, [use_(30), use_(32)]),
+            ]);
 
-            assert_eq!(ranges.split(pos(24)), LiveRanges::new([24..40]));
-            assert_eq!(ranges, LiveRanges::new([0..8, 12..16]));
+            assert_eq!(
+                ranges.split(pos(24)),
+                live_ranges([live_range(24..40, [use_(30), use_(32)])])
+            );
+            assert_eq!(
+                ranges,
+                live_ranges([
+                    live_range(0..8, [use_(2), use_(6)]),
+                    live_range(12..16, [use_(12), use_(14)])
+                ])
+            );
 
-            assert_eq!(ranges.split(pos(6)), LiveRanges::new([6..8, 12..16]));
-            assert_eq!(ranges, LiveRanges::new([0..6]));
+            assert_eq!(
+                ranges.split(pos(6)),
+                live_ranges([
+                    live_range(6..8, [use_(6)]),
+                    live_range(12..16, [use_(12), use_(14)])
+                ])
+            );
+            assert_eq!(ranges, live_ranges([live_range(0..6, [use_(2)])]));
         }
     }
 }
