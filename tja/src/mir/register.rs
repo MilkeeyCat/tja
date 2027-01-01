@@ -1,5 +1,4 @@
 use crate::{
-    ir::OperandKind,
     mir::{Isa, RegisterClass, VregIdx, Vregs},
     target,
 };
@@ -45,16 +44,6 @@ impl<PR: PhysicalRegister> Register<PR> {
         match self {
             Register::Physical(reg) => reg.class(),
             &Register::Virtual(vreg) => vregs.get(vreg).reg_class,
-        }
-    }
-
-    pub(crate) fn rewrite_vreg(
-        &mut self,
-        f: impl Fn(VregIdx, OperandKind) -> PR,
-        kind: OperandKind,
-    ) {
-        if let &mut Self::Virtual(vreg) = self {
-            *self = Self::Physical(f(vreg, kind));
         }
     }
 }

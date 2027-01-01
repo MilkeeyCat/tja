@@ -80,9 +80,12 @@ def generate_instruction(buf: TextIOWrapper):
     writer.dedent()
     writer.writeln("}")
     writer.writeln()
-    writer.writeln("fn operands(&self) -> Vec<Operand<amd64::Register>> {")
+    writer.writeln('#[allow(unused_variables, reason = "generated code")]')
+    writer.writeln(
+        "fn regalloc_operands(&self) -> IndexVec<OperandIdx, Operand<amd64::Register>> {"
+    )
     writer.indent()
-    writer.writeln("let mut operands = Vec::new();")
+    writer.writeln("let mut operands = IndexVec::new();")
     writer.writeln()
     writer.writeln("match self {")
     writer.indent()
@@ -92,10 +95,10 @@ def generate_instruction(buf: TextIOWrapper):
         writer.indent()
 
         for idx, op in enumerate(instr.operands):
-            ra_op = op.regalloc_operand(f"op{idx}")
+            ops = op.regalloc_operands(f"op{idx}")
 
-            if ra_op is not None:
-                writer.writeln(f"{ra_op};")
+            if ops is not None:
+                writer.writeln(f"{ops};")
 
         writer.dedent()
         writer.writeln("}")
@@ -109,7 +112,7 @@ def generate_instruction(buf: TextIOWrapper):
     writer.writeln()
     writer.writeln('#[allow(unused_variables, reason = "generated code")]')
     writer.writeln(
-        "fn rewrite_vregs(&mut self, f: impl Fn(VregIdx, OperandKind) -> amd64::Register) {"
+        "fn rewrite_vregs(&mut self, rewriter: &mut VregRewriter<amd64::Register>) {"
     )
     writer.indent()
     writer.writeln("match self {")
@@ -120,10 +123,10 @@ def generate_instruction(buf: TextIOWrapper):
         writer.indent()
 
         for idx, op in enumerate(instr.operands):
-            rewrite = op.rewrite_vregs()
+            rewrite = op.rewrite_vregs(f"op{idx}")
 
             if rewrite is not None:
-                writer.writeln(f"instr.op{idx}.{rewrite};")
+                writer.writeln(f"{rewrite};")
 
         writer.dedent()
         writer.writeln("}")

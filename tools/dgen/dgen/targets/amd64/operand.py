@@ -21,10 +21,10 @@ class MIROperand(ABC):
     def fmt(self, op_name: str) -> tuple[OperandFmtKind, str]:
         pass
 
-    def regalloc_operand(self, _op_name: str) -> str | None:
+    def regalloc_operands(self, _op_name: str) -> str | None:
         return None
 
-    def rewrite_vregs(self) -> str | None:
+    def rewrite_vregs(self, _op_name: str) -> str | None:
         return None
 
     def asm(self, _op_name: str) -> str | None:
@@ -74,11 +74,11 @@ class MemoryOperand(MIROperand):
             f"DisplayMemory::new({op_name}, OperandSize::{self.operand_size}, f.decls)",
         )
 
-    def regalloc_operand(self, op_name: str) -> str | None:
-        return f"operands.extend(instr.{op_name}.operands())"
+    def regalloc_operands(self, op_name: str) -> str | None:
+        return f"operands.extend(instr.{op_name}.regalloc_operands())"
 
-    def rewrite_vregs(self) -> str | None:
-        return "rewrite_vregs(&f)"
+    def rewrite_vregs(self, op_name: str) -> str | None:
+        return f"instr.{op_name}.rewrite_vregs(rewriter)"
 
     def asm(self, op_name: str) -> str | None:
         return f"self.emit_memory(&{op_name}, OperandSize::{self.operand_size})"
@@ -94,11 +94,11 @@ class EffectiveAddressOperand(MIROperand):
             f"DisplayEffectiveAddress::new({op_name}, f.decls)",
         )
 
-    def regalloc_operand(self, op_name: str) -> str | None:
-        return f"operands.extend(instr.{op_name}.operands())"
+    def regalloc_operands(self, op_name: str) -> str | None:
+        return f"operands.extend(instr.{op_name}.regalloc_operands())"
 
-    def rewrite_vregs(self) -> str | None:
-        return "rewrite_vregs(&f)"
+    def rewrite_vregs(self, op_name: str) -> str | None:
+        return f"instr.{op_name}.rewrite_vregs(rewriter)"
 
     def asm(self, op_name: str) -> str | None:
         return f"self.emit_address(&{op_name})"
@@ -121,15 +121,36 @@ class AccessType(IntFlag):
     ReadWrite = Read | Write
 
 
+class RegisterConstraint(ABC):
+    @abstractmethod
+    def __str__(self) -> str:
+        pass
+
+
+class FixedRegisterConstraint(RegisterConstraint):
+    reg: Register
+
+    def __init__(self, reg: Register) -> None:
+        self.reg = reg
+
+    def __str__(self) -> str:
+        return f"Fixed(amd64::Register::{self.reg.name.upper()})"
+
+
+class ReuseRegisterConstraint(RegisterConstraint):
+    def __str__(self) -> str:
+        return f"Reuse(operands.next_idx() + 1)"
+
+
 class MIRRegisterOperand(MIROperand):
-    reg_or_rc: Register | RegisterClass
+    constraint: RegisterConstraint | None
     is_def: bool
     is_implicit: bool
 
     def __init__(
-        self, reg_or_rc: Register | RegisterClass, is_def: bool, is_implicit: bool
+        self, constraint: RegisterConstraint | None, is_def: bool, is_implicit: bool
     ) -> None:
-        self.reg_or_rc = reg_or_rc
+        self.constraint = constraint
         self.is_def = is_def
         self.is_implicit = is_implicit
 
@@ -142,15 +163,20 @@ class MIRRegisterOperand(MIROperand):
 
         return OperandFmtKind.OPERAND, f"{op_name}"
 
-    def regalloc_operand(self, op_name: str) -> str | None:
+    def regalloc_operands(self, op_name: str) -> str | None:
+        variant = "Def" if self.is_def else "Use"
+        constraint = (
+            f"Some(OperandConstraint::{self.constraint})"
+            if self.constraint is not None
+            else "None"
+        )
+
+        return f"operands.push(Operand {{ vreg: instr.{op_name}.as_virtual().unwrap(), kind: OperandKind::{variant}, constraint: {constraint} }})"
+
+    def rewrite_vregs(self, op_name: str) -> str | None:
         variant = "Def" if self.is_def else "Use"
 
-        return f"operands.push(Operand {{reg: instr.{op_name}, kind: OperandKind::{variant}}})"
-
-    def rewrite_vregs(self) -> str | None:
-        variant = "Def" if self.is_def else "Use"
-
-        return f"rewrite_vreg(&f, OperandKind::{variant})"
+        return f"rewriter.rewrite(&mut instr.{op_name}, OperandKind::{variant})"
 
     def asm(self, op_name: str) -> str | None:
         if self.is_implicit:
@@ -171,13 +197,25 @@ class HwRegisterOperand(HwOperand):
         self.access_type = access_type
         self.is_implicit = False
 
+    def constraint(self) -> RegisterConstraint | None:
+        if isinstance(self.reg_or_rc, Register):
+            return FixedRegisterConstraint(self.reg_or_rc)
+
+        return None
+
     def mir_operands(self) -> list[MIROperand]:
         ops: list[MIROperand] = []
 
         if self.access_type & AccessType.Write:
+            constraint = (
+                ReuseRegisterConstraint()
+                if AccessType.Read in self.access_type
+                else self.constraint()
+            )
+
             ops.append(
                 MIRRegisterOperand(
-                    self.reg_or_rc,
+                    constraint,
                     True,
                     self.is_implicit,
                 )
@@ -188,7 +226,7 @@ class HwRegisterOperand(HwOperand):
 
             ops.append(
                 MIRRegisterOperand(
-                    self.reg_or_rc,
+                    self.constraint(),
                     False,
                     is_implicit,
                 )

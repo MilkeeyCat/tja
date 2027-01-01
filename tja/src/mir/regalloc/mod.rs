@@ -7,11 +7,15 @@ use crate::{
         Register, RegisterAtom, RegisterClass, VregIdx,
     },
 };
+use derive_more::From;
 use index_vec::IndexVec;
 use indexmap::IndexMap;
 use intervals::{Intervals, LiveRanges, VregInterval};
 use slotmap::SecondaryMap;
-use std::{collections::HashMap, ops::Range};
+use std::{
+    collections::HashMap,
+    ops::{self, Range},
+};
 use tja_macros::define_index_type;
 
 #[derive(Debug, Clone, Copy)]
@@ -19,10 +23,21 @@ enum Allocation<PR: PhysicalRegister> {
     Register(PR),
 }
 
+define_index_type! {
+    pub(crate) struct OperandIdx = usize;
+}
+
 #[derive(Debug)]
 pub(crate) struct Operand<PR: PhysicalRegister> {
-    pub(crate) reg: Register<PR>,
+    pub(crate) vreg: VregIdx,
     pub(crate) kind: OperandKind,
+    pub(crate) constraint: Option<OperandConstraint<PR>>,
+}
+
+#[derive(Debug)]
+pub(crate) enum OperandConstraint<PR: PhysicalRegister> {
+    Fixed(PR),
+    Reuse(OperandIdx),
 }
 
 define_index_type! {
@@ -36,13 +51,15 @@ struct Allocator<'a, I: Isa> {
     active: Vec<VregIntervalIdx>,
     inactive: Vec<VregIntervalIdx>,
     handled: Vec<VregIntervalIdx>,
-    fixed: HashMap<RegisterAtom, LiveRanges>,
+    clobbers: HashMap<RegisterAtom, Vec<Position>>,
 }
 
 impl<'a, I: Isa> Allocator<'a, I> {
     fn new(func: &'a Function<I>, positions: &Positions) -> Self {
-        let Intervals { vregs, fixed } = Intervals::new(func, positions);
-        let intervals: IndexVec<_, _> = vregs.into();
+        let Intervals {
+            vregs: intervals,
+            clobbers,
+        } = Intervals::new(func, positions);
 
         Self {
             func,
@@ -51,7 +68,7 @@ impl<'a, I: Isa> Allocator<'a, I> {
             active: Vec::new(),
             inactive: Vec::new(),
             handled: Vec::new(),
-            fixed,
+            clobbers,
         }
     }
 
@@ -65,7 +82,7 @@ impl<'a, I: Isa> Allocator<'a, I> {
         let mut free_until_pos: IndexMap<_, _> = allocatable_regs
             .iter()
             .flat_map(|&reg| reg.atoms())
-            .map(|&atom| (atom, usize::MAX))
+            .map(|&atom| (atom, Position(usize::MAX)))
             .collect();
         let interval_atom_ranges = |interval: VregIntervalIdx| {
             let atoms = match self.intervals[interval].allocation {
@@ -74,31 +91,48 @@ impl<'a, I: Isa> Allocator<'a, I> {
             };
             let ranges = &self.intervals[interval].ranges;
 
-            atoms.iter().map(move |&atom| (atom, ranges))
+            atoms.iter().map(move |atom| (atom, ranges))
         };
 
-        for (atom, _) in self
-            .active
-            .iter()
-            .flat_map(|&idx| interval_atom_ranges(idx))
-            .chain(
-                self.fixed
-                    .iter()
-                    .filter(|(_, ranges)| ranges.covers(self.intervals[current].ranges.start()))
-                    .map(|(&atom, ranges)| (atom, ranges)),
-            )
         {
-            free_until_pos.insert(atom, 0);
+            for (atom, _) in self
+                .active
+                .iter()
+                .flat_map(|&idx| interval_atom_ranges(idx))
+            {
+                *free_until_pos.get_mut(atom).unwrap() = Position(0);
+            }
+
+            for (atom, positions) in &self.clobbers {
+                if positions
+                    .binary_search(&self.intervals[current].ranges.start())
+                    .is_ok()
+                {
+                    *free_until_pos.get_mut(atom).unwrap() = Position(0);
+                }
+            }
         }
 
-        for (atom, ranges) in self
-            .inactive
-            .iter()
-            .flat_map(|&idx| interval_atom_ranges(idx))
-            .chain(self.fixed.iter().map(|(&atom, ranges)| (atom, ranges)))
         {
-            if let Some(pos) = ranges.intersection(&self.intervals[current].ranges) {
-                free_until_pos.insert(atom, std::cmp::min(free_until_pos[&atom], pos));
+            for (atom, ranges) in self
+                .inactive
+                .iter()
+                .flat_map(|&idx| interval_atom_ranges(idx))
+            {
+                if let Some(pos) = ranges.intersection(&self.intervals[current].ranges) {
+                    *free_until_pos.get_mut(atom).unwrap() =
+                        std::cmp::min(free_until_pos[atom], pos);
+                }
+            }
+
+            for (atom, positions) in &self.clobbers {
+                let ranges = &self.intervals[current].ranges;
+                let start = positions.partition_point(|&pos| pos <= ranges.start());
+
+                if let Some(&pos) = positions[start..].iter().find(|&&pos| ranges.covers(pos)) {
+                    *free_until_pos.get_mut(atom).unwrap() =
+                        std::cmp::min(free_until_pos[atom], pos);
+                }
             }
         }
 
@@ -136,7 +170,7 @@ impl<'a, I: Isa> Allocator<'a, I> {
         unimplemented!("spilling is not implemented");
     }
 
-    fn split(&mut self, interval: VregIntervalIdx, at: usize) {
+    fn split(&mut self, interval: VregIntervalIdx, at: Position) {
         let other = self.intervals[interval].split(at);
         let idx = self
             .unhandled
@@ -223,7 +257,7 @@ impl<PR: PhysicalRegister> VregAllocations<PR> {
         Self(allocations)
     }
 
-    fn get(&self, vreg: VregIdx, pos: usize) -> Allocation<PR> {
+    fn get(&self, vreg: VregIdx, pos: Position) -> Allocation<PR> {
         self.0[&vreg]
             .iter()
             .find_map(|alloc| alloc.ranges.covers(pos).then_some(alloc.allocation))
@@ -245,31 +279,58 @@ pub(super) fn run(func: &mut Function<impl Isa>) {
 
     while cursor.next_block().is_some() {
         while let Some(instr) = cursor.next_instr() {
-            cursor.func.instr_mut(instr).rewrite_vregs(|vreg, kind| {
-                let pos = if kind == OperandKind::Def {
-                    positions.instrs[instr]
-                } else {
-                    positions.instrs[instr] - 1
-                };
+            let mut rewriter = VregRewriter {
+                positions: &positions,
+                allocations: &allocations,
+                instr,
+            };
 
-                match allocations.get(vreg, pos) {
-                    Allocation::Register(reg) => reg,
-                }
-            });
+            cursor.func.instr_mut(instr).rewrite_vregs(&mut rewriter);
         }
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, From)]
+struct Position(usize);
+
+impl ops::AddAssign<usize> for Position {
+    fn add_assign(&mut self, rhs: usize) {
+        self.0 += rhs;
+    }
+}
+
+impl ops::Sub<usize> for Position {
+    type Output = Self;
+
+    fn sub(self, rhs: usize) -> Self::Output {
+        Self(self.0 - rhs)
+    }
+}
+
+impl ops::Add<usize> for Position {
+    type Output = Self;
+
+    fn add(self, rhs: usize) -> Self::Output {
+        Self(self.0 + rhs)
+    }
+}
+
+impl PartialEq<usize> for Position {
+    fn eq(&self, other: &usize) -> bool {
+        self.0 == *other
+    }
+}
+
 struct Positions {
-    instrs: SecondaryMap<InstructionId, usize>,
-    blocks: SecondaryMap<BlockId, Range<usize>>,
+    instrs: SecondaryMap<InstructionId, Position>,
+    blocks: SecondaryMap<BlockId, Range<Position>>,
 }
 
 impl Positions {
     fn new(func: &Function<impl Isa>) -> Self {
         let mut blocks = SecondaryMap::new();
         let mut instrs = SecondaryMap::new();
-        let mut pos = 0;
+        let mut pos = Position(0);
 
         for block in func.blocks_iter() {
             let start = pos;
@@ -284,5 +345,24 @@ impl Positions {
         }
 
         Self { blocks, instrs }
+    }
+}
+
+pub(crate) struct VregRewriter<'a, PR: PhysicalRegister> {
+    positions: &'a Positions,
+    allocations: &'a VregAllocations<PR>,
+    instr: InstructionId,
+}
+
+impl<PR: PhysicalRegister> VregRewriter<'_, PR> {
+    pub(crate) fn rewrite(&mut self, reg: &mut Register<PR>, kind: OperandKind) {
+        let pos = if kind == OperandKind::Def {
+            self.positions.instrs[self.instr]
+        } else {
+            self.positions.instrs[self.instr] - 1
+        };
+        let Allocation::Register(preg) = self.allocations.get(reg.as_virtual().unwrap(), pos);
+
+        *reg = Register::Physical(preg);
     }
 }

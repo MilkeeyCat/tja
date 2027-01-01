@@ -3,7 +3,7 @@ use crate::{
     mir::{
         self, BlockId, Isa, VregIdx,
         instruction::{BlockCall, OperandFormatter},
-        regalloc::Operand,
+        regalloc::{Operand, OperandConstraint, OperandIdx, VregRewriter},
     },
     target::amd64::{
         self, EffectiveAddress, Immediate, Memory, OperandSize,
@@ -11,6 +11,7 @@ use crate::{
     },
 };
 use derive_more::From;
+use index_vec::{IndexVec, index_vec};
 use std::fmt;
 
 type Register = mir::Register<amd64::Register>;
@@ -86,55 +87,63 @@ impl mir::Instruction for Instruction {
         Vec::new()
     }
 
-    fn operands(&self) -> Vec<Operand<Self::Register>> {
+    fn clobbers(&self) -> Vec<Self::Register> {
+        Vec::new()
+    }
+
+    fn regalloc_operands(&self) -> IndexVec<OperandIdx, Operand<Self::Register>> {
         match self {
             Self::Params(params) => params
                 .iter()
-                .map(|&(reg, _)| Operand {
-                    reg,
+                .map(|&(reg, preg)| Operand {
+                    vreg: reg.as_virtual().unwrap(),
                     kind: OperandKind::Def,
+                    constraint: Some(OperandConstraint::Fixed(preg)),
                 })
                 .collect(),
             Self::Return(rets) => rets
                 .iter()
-                .map(|&(reg, _)| Operand {
-                    reg,
+                .map(|&(reg, preg)| Operand {
+                    vreg: reg.as_virtual().unwrap(),
                     kind: OperandKind::Use,
+                    constraint: Some(OperandConstraint::Fixed(preg)),
                 })
                 .collect(),
             &Self::ResizeRegister { dest, src } => {
-                vec![
+                index_vec![
                     Operand {
-                        reg: dest,
+                        vreg: dest.as_virtual().unwrap(),
                         kind: OperandKind::Def,
+                        constraint: None
                     },
                     Operand {
-                        reg: src,
+                        vreg: src.as_virtual().unwrap(),
                         kind: OperandKind::Use,
-                    },
+                        constraint: None
+                    }
                 ]
             }
-            Self::Target(instr) => instr.operands(),
+            Self::Target(instr) => instr.regalloc_operands(),
         }
     }
 
-    fn rewrite_vregs(&mut self, f: impl Fn(VregIdx, OperandKind) -> Self::Register) {
+    fn rewrite_vregs(&mut self, rewriter: &mut VregRewriter<Self::Register>) {
         match self {
             Self::Params(params) => {
                 for (reg, _) in params {
-                    reg.rewrite_vreg(&f, OperandKind::Def);
+                    rewriter.rewrite(reg, OperandKind::Def);
                 }
             }
             Self::Return(rets) => {
                 for (reg, _) in rets {
-                    reg.rewrite_vreg(&f, OperandKind::Use);
+                    rewriter.rewrite(reg, OperandKind::Use);
                 }
             }
             Self::ResizeRegister { dest, src } => {
-                dest.rewrite_vreg(&f, OperandKind::Def);
-                src.rewrite_vreg(&f, OperandKind::Use);
+                rewriter.rewrite(dest, OperandKind::Def);
+                rewriter.rewrite(src, OperandKind::Use);
             }
-            Self::Target(instr) => instr.rewrite_vregs(f),
+            Self::Target(instr) => instr.rewrite_vregs(rewriter),
         }
     }
 }

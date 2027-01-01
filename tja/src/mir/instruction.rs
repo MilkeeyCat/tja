@@ -1,8 +1,11 @@
 use crate::{
-    ir::OperandKind,
     lir::module::Declarations,
-    mir::{BlockId, Function, Isa, PhysicalRegister, Register, VregIdx, regalloc::Operand},
+    mir::{
+        BlockId, Function, Isa, PhysicalRegister, Register,
+        regalloc::{Operand, OperandIdx, VregRewriter},
+    },
 };
+use index_vec::IndexVec;
 use slotmap::new_key_type;
 use std::fmt::{self, Write};
 
@@ -34,9 +37,11 @@ pub(crate) trait Instruction {
             .collect()
     }
 
-    fn operands(&self) -> Vec<Operand<Self::Register>>;
+    fn clobbers(&self) -> Vec<Self::Register>;
 
-    fn rewrite_vregs(&mut self, f: impl Fn(VregIdx, OperandKind) -> Self::Register);
+    fn regalloc_operands(&self) -> IndexVec<OperandIdx, Operand<Self::Register>>;
+
+    fn rewrite_vregs(&mut self, rewriter: &mut VregRewriter<Self::Register>);
 }
 
 pub(crate) struct InstructionsIter<'a, I: Isa> {

@@ -2,10 +2,14 @@ use crate::{
     FunctionIdx, GlobalVariableIdx,
     ir::OperandKind,
     lir::module::Declarations,
-    mir::{self, VregIdx, regalloc::Operand},
+    mir::{
+        self,
+        regalloc::{Operand, OperandIdx, VregRewriter},
+    },
     target::amd64::Register,
 };
 use derive_more::{Display, From};
+use index_vec::IndexVec;
 use std::fmt;
 
 #[derive(Debug, Clone, Copy, Display)]
@@ -46,12 +50,12 @@ impl From<crate::Immediate> for Immediate {
 pub(super) struct Memory(pub(super) EffectiveAddress);
 
 impl Memory {
-    pub(super) fn operands(&self) -> Vec<Operand<Register>> {
-        self.0.operands()
+    pub(super) fn regalloc_operands(&self) -> IndexVec<OperandIdx, Operand<Register>> {
+        self.0.regalloc_operands()
     }
 
-    pub(super) fn rewrite_vregs(&mut self, f: impl Fn(VregIdx, OperandKind) -> Register) {
-        self.0.rewrite_vregs(f);
+    pub(super) fn rewrite_vregs(&mut self, rewriter: &mut VregRewriter<Register>) {
+        self.0.rewrite_vregs(rewriter);
     }
 }
 
@@ -114,33 +118,35 @@ pub(super) struct EffectiveAddress {
 }
 
 impl EffectiveAddress {
-    pub(super) fn operands(&self) -> Vec<Operand<Register>> {
-        let mut operands = Vec::new();
+    pub(super) fn regalloc_operands(&self) -> IndexVec<OperandIdx, Operand<Register>> {
+        let mut operands = IndexVec::with_capacity(2);
 
-        if let Base::Register(reg) = self.base {
+        if let Base::Register(mir::Register::Virtual(vreg)) = self.base {
             operands.push(Operand {
-                reg,
+                vreg,
                 kind: OperandKind::Use,
+                constraint: None,
             });
         }
 
-        if let Some(reg) = self.index {
+        if let Some(mir::Register::Virtual(vreg)) = self.index {
             operands.push(Operand {
-                reg,
+                vreg,
                 kind: OperandKind::Use,
+                constraint: None,
             });
         }
 
         operands
     }
 
-    pub(super) fn rewrite_vregs(&mut self, f: impl Fn(VregIdx, OperandKind) -> Register) {
-        if let Base::Register(reg) = &mut self.base {
-            reg.rewrite_vreg(&f, OperandKind::Use);
+    pub(super) fn rewrite_vregs(&mut self, rewriter: &mut VregRewriter<Register>) {
+        if let Base::Register(reg @ mir::Register::Virtual(_)) = &mut self.base {
+            rewriter.rewrite(reg, OperandKind::Use);
         }
 
-        if let Some(reg) = &mut self.index {
-            reg.rewrite_vreg(&f, OperandKind::Use);
+        if let Some(reg @ mir::Register::Virtual(_)) = &mut self.index {
+            rewriter.rewrite(reg, OperandKind::Use);
         }
     }
 }

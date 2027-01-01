@@ -1,10 +1,11 @@
 use crate::{
     ir::OperandKind,
     mir::{
-        BlockId, Function, Instruction, Isa, PhysicalRegister, Register, RegisterAtom, VregIdx,
-        regalloc::{Allocation, Positions},
+        BlockId, Function, Instruction, Isa, PhysicalRegister, RegisterAtom, VregIdx,
+        regalloc::{Allocation, Position, Positions, VregIntervalIdx},
     },
 };
+use index_vec::IndexVec;
 use slotmap::SecondaryMap;
 use std::{
     cmp,
@@ -28,11 +29,10 @@ impl Liveness {
             defs.extend(func.block_params(block));
 
             for instr in func.instrs_iter(block) {
-                let ops = func.instr(instr).operands();
+                let ops = func.instr(instr).regalloc_operands();
                 let vregs = |kind| {
                     ops.iter()
-                        .filter(move |op| op.kind == kind)
-                        .filter_map(|op| op.reg.as_virtual())
+                        .filter_map(move |op| (op.kind == kind).then_some(op.vreg))
                 };
 
                 uses.extend(vregs(OperandKind::Use).filter(|vreg| !defs.contains(vreg)));
@@ -80,10 +80,10 @@ impl Liveness {
 }
 
 #[derive(Debug, Default, PartialEq)]
-pub(super) struct LiveRanges(Vec<Range<usize>>);
+pub(super) struct LiveRanges(Vec<Range<Position>>);
 
 impl LiveRanges {
-    fn add(&mut self, range: Range<usize>) {
+    fn add(&mut self, range: Range<Position>) {
         if let Some(first) = self.0.first_mut()
             && first.start <= range.end
         {
@@ -96,26 +96,26 @@ impl LiveRanges {
         self.0.insert(0, range);
     }
 
-    fn set_from(&mut self, block_from: usize, from: usize) {
+    fn set_from(&mut self, block_from: Position, from: Position) {
         match self.0.first_mut() {
             Some(range) if range.start == block_from => range.start = from,
             _ => self.0.insert(0, from..from + 1),
         }
     }
 
-    pub(super) fn start(&self) -> usize {
+    pub(super) fn start(&self) -> Position {
         self.0.first().unwrap().start
     }
 
-    pub(super) fn end(&self) -> usize {
+    pub(super) fn end(&self) -> Position {
         self.0.last().unwrap().end
     }
 
-    pub(super) fn covers(&self, pos: usize) -> bool {
+    pub(super) fn covers(&self, pos: Position) -> bool {
         self.0.iter().any(|r| r.contains(&pos))
     }
 
-    pub(super) fn intersection(&self, other: &Self) -> Option<usize> {
+    pub(super) fn intersection(&self, other: &Self) -> Option<Position> {
         let mut s = 0;
         let mut o = 0;
 
@@ -137,7 +137,7 @@ impl LiveRanges {
         None
     }
 
-    fn split(&mut self, at: usize) -> Self {
+    fn split(&mut self, at: Position) -> Self {
         let idx = self.0.partition_point(|range| range.start < at);
         let mut other = self.0.split_off(idx);
         let last = self.0.last_mut().expect("range must not be empty");
@@ -156,7 +156,7 @@ impl LiveRanges {
 
 #[derive(Debug)]
 pub(super) struct Use {
-    pub(super) position: usize,
+    pub(super) position: Position,
 }
 
 #[derive(Debug)]
@@ -177,7 +177,7 @@ impl<PR: PhysicalRegister> VregInterval<PR> {
         }
     }
 
-    pub(super) fn split(&mut self, at: usize) -> Self {
+    pub(super) fn split(&mut self, at: Position) -> Self {
         let uses = {
             let idx = self.uses.partition_point(|u| u.position < at);
 
@@ -195,15 +195,15 @@ impl<PR: PhysicalRegister> VregInterval<PR> {
 
 #[derive(Debug)]
 pub(super) struct Intervals<PR: PhysicalRegister> {
-    pub(super) vregs: Vec<VregInterval<PR>>,
-    pub(super) fixed: HashMap<RegisterAtom, LiveRanges>,
+    pub(super) vregs: IndexVec<VregIntervalIdx, VregInterval<PR>>,
+    pub(super) clobbers: HashMap<RegisterAtom, Vec<Position>>,
 }
 
 impl<PR: PhysicalRegister> Intervals<PR> {
     pub(super) fn new<I: Isa<Register = PR>>(func: &Function<I>, positions: &Positions) -> Self {
         let liveness = Liveness::new(func);
         let mut vregs = HashMap::new();
-        let mut fixed = HashMap::new();
+        let mut clobbers: HashMap<RegisterAtom, Vec<_>> = HashMap::new();
 
         // TODO: implement `DoubleEndedIterator` for `BlocksIter`
         for block in func.blocks_iter().collect::<Vec<_>>().into_iter().rev() {
@@ -223,55 +223,45 @@ impl<PR: PhysicalRegister> Intervals<PR> {
                 .rev()
             {
                 let pos = positions.instrs[instr];
-                let ops = func.instr(instr).operands();
+                let instr = func.instr(instr);
+                let ops = instr.regalloc_operands();
 
-                fn for_each_ranges<PR: PhysicalRegister>(
+                fn ranges<PR: PhysicalRegister>(
                     vregs: &mut HashMap<VregIdx, VregInterval<PR>>,
-                    fixed: &mut HashMap<RegisterAtom, LiveRanges>,
-                    reg: Register<PR>,
-                    f: impl Fn(&mut LiveRanges),
-                ) {
-                    match reg {
-                        Register::Virtual(vreg) => f(&mut vregs
-                            .entry(vreg)
-                            .or_insert_with(|| VregInterval::new(vreg))
-                            .ranges),
-                        Register::Physical(reg) => {
-                            for &atom in reg.atoms() {
-                                f(fixed.entry(atom).or_default())
-                            }
-                        }
-                    }
+                    vreg: VregIdx,
+                ) -> &mut LiveRanges {
+                    &mut vregs
+                        .entry(vreg)
+                        .or_insert_with(|| VregInterval::new(vreg))
+                        .ranges
                 }
 
                 for op in &ops {
                     if op.kind == OperandKind::Def {
-                        for_each_ranges(&mut vregs, &mut fixed, op.reg, |ranges| {
-                            ranges.set_from(positions.blocks[block].start, pos)
-                        });
+                        ranges(&mut vregs, op.vreg).set_from(positions.blocks[block].start, pos);
                     }
+                }
+
+                for &atom in instr.clobbers().into_iter().flat_map(|preg| preg.atoms()) {
+                    clobbers.entry(atom).or_default().insert(0, pos);
                 }
 
                 for op in &ops {
                     if op.kind == OperandKind::Use {
-                        for_each_ranges(&mut vregs, &mut fixed, op.reg, |ranges| {
-                            ranges.add(positions.blocks[block].start..pos)
-                        });
+                        ranges(&mut vregs, op.vreg).add(positions.blocks[block].start..pos);
                     }
                 }
 
                 for op in &ops {
-                    if let Register::Virtual(vreg) = &op.reg {
-                        let interval = vregs.get_mut(vreg).unwrap();
-                        let pos = if op.kind == OperandKind::Def {
-                            pos
-                        } else {
-                            pos - 1
-                        };
+                    let interval = vregs.get_mut(&op.vreg).unwrap();
+                    let pos = if op.kind == OperandKind::Def {
+                        pos
+                    } else {
+                        pos - 1
+                    };
 
-                        if interval.uses.iter().find(|u| u.position == pos).is_none() {
-                            interval.uses.insert(0, Use { position: pos });
-                        }
+                    if interval.uses.iter().find(|u| u.position == pos).is_none() {
+                        interval.uses.insert(0, Use { position: pos });
                     }
                 }
             }
@@ -285,11 +275,11 @@ impl<PR: PhysicalRegister> Intervals<PR> {
             }
         }
 
-        let mut vregs: Vec<_> = vregs.into_values().collect();
+        let mut vregs: IndexVec<_, _> = vregs.into_values().collect();
 
         vregs.sort_by_key(|interval| interval.ranges.start());
 
-        Self { vregs, fixed }
+        Self { vregs, clobbers }
     }
 }
 
@@ -338,69 +328,81 @@ mod tests {
     mod liveranges {
         use super::*;
 
+        fn pos(pos: usize) -> Position {
+            Position(pos)
+        }
+
+        fn pos_range(range: Range<usize>) -> Range<Position> {
+            pos(range.start)..pos(range.end)
+        }
+
+        fn pos_ranges(ranges: impl IntoIterator<Item = Range<usize>>) -> Vec<Range<Position>> {
+            ranges.into_iter().map(pos_range).collect()
+        }
+
         impl LiveRanges {
-            fn new(ranges: Vec<Range<usize>>) -> Self {
-                Self(ranges)
+            fn new(ranges: impl IntoIterator<Item = Range<usize>>) -> Self {
+                Self(pos_ranges(ranges))
             }
         }
 
         #[test]
         fn add() {
-            let mut ranges = LiveRanges::new(vec![8..16]);
+            let mut ranges = LiveRanges::new([8..16]);
 
-            ranges.add(6..8);
-            assert_eq!(ranges.0, vec![6..16]);
+            ranges.add(pos_range(6..8));
+            assert_eq!(ranges.0, pos_ranges([6..16]));
 
-            ranges.add(6..10);
-            assert_eq!(ranges.0, vec![6..16]);
+            ranges.add(pos_range(6..10));
+            assert_eq!(ranges.0, pos_ranges([6..16]));
 
-            ranges.add(2..4);
-            assert_eq!(ranges.0, vec![2..4, 6..16]);
+            ranges.add(pos_range(2..4));
+            assert_eq!(ranges.0, pos_ranges([2..4, 6..16]));
         }
 
         #[test]
         fn set_from() {
-            let mut ranges = LiveRanges::new(vec![2..16]);
+            let mut ranges = LiveRanges::new([2..16]);
 
-            ranges.set_from(2, 6);
-            assert_eq!(ranges.0, vec![6..16]);
+            ranges.set_from(pos(2), pos(6));
+            assert_eq!(ranges.0, pos_ranges([6..16]));
 
-            ranges.set_from(2, 4);
-            assert_eq!(ranges.0, vec![4..5, 6..16]);
+            ranges.set_from(pos(2), pos(4));
+            assert_eq!(ranges.0, pos_ranges([4..5, 6..16]));
         }
 
         #[test]
         fn intersection() {
-            let a = LiveRanges::new(vec![2..8, 10..18]);
-            let b = LiveRanges::new(vec![6..12, 14..20]);
+            let a = LiveRanges::new([2..8, 10..18]);
+            let b = LiveRanges::new([6..12, 14..20]);
 
-            assert_eq!(a.intersection(&b), Some(6));
+            assert_eq!(a.intersection(&b), Some(pos(6)));
 
-            let a = LiveRanges::new(vec![2..8, 10..18, 24..30]);
-            let b = LiveRanges::new(vec![12..14]);
+            let a = LiveRanges::new([2..8, 10..18, 24..30]);
+            let b = LiveRanges::new([12..14]);
 
-            assert_eq!(a.intersection(&b), Some(12));
+            assert_eq!(a.intersection(&b), Some(pos(12)));
 
-            let a = LiveRanges::new(vec![6..12]);
-            let b = LiveRanges::new(vec![14..20]);
+            let a = LiveRanges::new([6..12]);
+            let b = LiveRanges::new([14..20]);
 
             assert_eq!(a.intersection(&b), None);
 
-            let a = LiveRanges::new(vec![2..6]);
-            let b = LiveRanges::new(vec![6..10]);
+            let a = LiveRanges::new([2..6]);
+            let b = LiveRanges::new([6..10]);
 
             assert_eq!(a.intersection(&b), None);
         }
 
         #[test]
         fn split() {
-            let mut ranges = LiveRanges::new(vec![0..8, 12..16, 24..40]);
+            let mut ranges = LiveRanges::new([0..8, 12..16, 24..40]);
 
-            assert_eq!(ranges.split(24), LiveRanges::new(vec![24..40]));
-            assert_eq!(ranges, LiveRanges::new(vec![0..8, 12..16]));
+            assert_eq!(ranges.split(pos(24)), LiveRanges::new([24..40]));
+            assert_eq!(ranges, LiveRanges::new([0..8, 12..16]));
 
-            assert_eq!(ranges.split(6), LiveRanges::new(vec![6..8, 12..16]));
-            assert_eq!(ranges, LiveRanges::new(vec![0..6]));
+            assert_eq!(ranges.split(pos(6)), LiveRanges::new([6..8, 12..16]));
+            assert_eq!(ranges, LiveRanges::new([0..6]));
         }
     }
 }
