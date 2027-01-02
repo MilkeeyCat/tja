@@ -207,11 +207,7 @@ class HwRegisterOperand(HwOperand):
         ops: list[MIROperand] = []
 
         if self.access_type & AccessType.Write:
-            constraint = (
-                ReuseRegisterConstraint()
-                if AccessType.Read in self.access_type
-                else self.constraint()
-            )
+            constraint = self.constraint() or ReuseRegisterConstraint()
 
             ops.append(
                 MIRRegisterOperand(
